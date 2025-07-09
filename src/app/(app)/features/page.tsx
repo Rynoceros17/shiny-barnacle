@@ -1,67 +1,89 @@
 "use client"
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import Link from 'next/link';
+import { PlusCircle, Smile, Meh, Frown, BookDashed } from "lucide-react";
+import { formatDistanceToNow } from 'date-fns';
+import type { JournalEntry, Mood } from "@/lib/types";
 
-const features = [
-  { id: 'feat_1', name: 'New Checkout Flow', description: 'A redesigned multi-step checkout process.', status: 'active', coverage: 50 },
-  { id: 'feat_2', name: 'AI Product Recommendations', description: 'Shows personalized recommendations on the homepage.', status: 'active', coverage: 100 },
-  { id: 'feat_3', name: 'Social Login (Google)', description: 'Allows users to sign in with their Google account.', status: 'inactive', coverage: 0 },
-  { id: 'feat_4', name: 'Subscription Model', description: 'Introduces monthly and yearly subscription plans.', status: 'dev', coverage: 0 },
-  { id: 'feat_5', name: 'Gamified User Onboarding', description: 'An interactive tutorial for new users.', status: 'active', coverage: 25 },
-  { id: 'feat_6', name: 'Dark Mode', description: 'A dark theme for the user interface.', status: 'inactive', coverage: 0 },
-];
+// This would normally be in its own file (e.g., src/lib/storage.ts)
+const getEntries = (): JournalEntry[] => {
+  if (typeof window === "undefined") return [];
+  const entries = localStorage.getItem("journalEntries");
+  return entries ? JSON.parse(entries) : [];
+};
 
-export default function FeaturesPage() {
+const moodIcons: Record<Mood, React.ReactNode> = {
+  happy: <Smile className="h-5 w-5 text-green-500" />,
+  neutral: <Meh className="h-5 w-5 text-yellow-500" />,
+  sad: <Frown className="h-5 w-5 text-blue-500" />,
+};
+
+export default function JournalPage() {
+  const [entries, setEntries] = useState<JournalEntry[]>([]);
+
+  useEffect(() => {
+    setEntries(getEntries());
+  }, []);
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-            <h1 className="text-3xl font-bold font-headline">Feature Toggles</h1>
-            <p className="text-muted-foreground">Dynamically enable or disable features for testing.</p>
+          <h1 className="text-3xl font-bold font-headline">My Journal</h1>
+          <p className="text-muted-foreground">A collection of your thoughts and memories.</p>
         </div>
-        <Button>Add New Feature</Button>
+        <Button asChild>
+          <Link href="/ab-testing">
+            <PlusCircle className="mr-2" />
+            New Entry
+          </Link>
+        </Button>
       </div>
       
-      <div className="border rounded-lg shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[40%]">Feature</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Coverage</TableHead>
-              <TableHead className="text-center w-[100px]">Enabled</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {features.map((feature) => (
-              <TableRow key={feature.id}>
-                <TableCell>
-                  <div className="font-medium">{feature.name}</div>
-                  <div className="text-sm text-muted-foreground">{feature.description}</div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={
-                    feature.status === 'active' ? 'default' :
-                    feature.status === 'dev' ? 'outline' : 'secondary'
-                  }>
-                    {feature.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right font-mono">{feature.coverage}%</TableCell>
-                <TableCell className="text-center">
-                  <Switch
-                    checked={feature.status === 'active'}
-                    aria-label={`Toggle ${feature.name}`}
+      {entries.length === 0 ? (
+        <div className="text-center py-20 border-2 border-dashed rounded-lg">
+            <BookDashed className="mx-auto h-12 w-12 text-muted-foreground" />
+            <h3 className="mt-4 text-lg font-semibold">No entries yet</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Your journal is waiting for its first story.</p>
+            <Button asChild className="mt-6">
+                <Link href="/ab-testing">
+                    <PlusCircle className="mr-2" />
+                    Write your first entry
+                </Link>
+            </Button>
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {entries.map((entry) => (
+            <Card key={entry.id} className="flex flex-col">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                    <CardTitle className="text-xl">{entry.title}</CardTitle>
+                    {moodIcons[entry.mood]}
+                </div>
+                <CardDescription>
+                  {formatDistanceToNow(new Date(entry.date), { addSuffix: true })}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-grow">
+                 <div
+                    className="text-sm text-muted-foreground line-clamp-4"
+                    dangerouslySetInnerHTML={{ __html: entry.content }}
                   />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {entry.tags.map(tag => (
+                        <Badge key={tag} variant="secondary">{tag}</Badge>
+                    ))}
+                  </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

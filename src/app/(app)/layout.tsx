@@ -7,7 +7,7 @@ import {
   SidebarInset,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
-import { Rocket, UserCircle } from 'lucide-react';
+import { BookText, UserCircle } from 'lucide-react';
 import { MainNav } from '@/components/main-nav';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -22,8 +22,8 @@ export default function AppLayout({
         <Sidebar>
           <SidebarHeader>
             <div className="flex items-center gap-2 p-2">
-              <Rocket className="h-7 w-7 text-primary" />
-              <h1 className="text-xl font-bold font-headline truncate">TestFlight Center</h1>
+              <BookText className="h-7 w-7 text-primary" />
+              <h1 className="text-xl font-bold font-headline truncate">SereneScribe</h1>
             </div>
           </SidebarHeader>
           <SidebarContent>
@@ -45,7 +45,7 @@ export default function AppLayout({
              <div className="flex-1" />
              <div>
                 <Button asChild>
-                    <Link href="/ab-testing">Create New Test</Link>
+                    <Link href="/ab-testing">New Entry</Link>
                 </Button>
              </div>
           </header>

@@ -1,72 +1,63 @@
 'use server';
 
 /**
- * @fileOverview A feature combination suggestion AI agent.
+ * @fileOverview A journal entry analysis AI agent.
  *
- * - suggestFeatureCombinations - A function that handles the suggestion of feature combinations for A/B testing.
- * - SuggestFeatureCombinationsInput - The input type for the suggestFeatureCombinations function.
- * - SuggestFeatureCombinationsOutput - The return type for the suggestFeatureCombinations function.
+ * - analyzeEntry - A function that handles the analysis of a journal entry.
+ * - AnalyzeEntryInput - The input type for the analyzeEntry function.
+ * - AnalyzeEntryOutput - The return type for the analyzeEntry function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const SuggestFeatureCombinationsInputSchema = z.object({
-  featureList: z
-    .string()
-    .describe('A comma-separated list of features available for testing.'),
-  testingGoals: z
-    .string()
-    .describe(
-      'A description of the goals of the A/B test, such as increasing user engagement or improving conversion rates.'
-    ),
+const AnalyzeEntryInputSchema = z.object({
+  entryText: z.string().describe('The full text content of the journal entry.'),
 });
-export type SuggestFeatureCombinationsInput = z.infer<
-  typeof SuggestFeatureCombinationsInputSchema
->;
+export type AnalyzeEntryInput = z.infer<typeof AnalyzeEntryInputSchema>;
 
-const SuggestFeatureCombinationsOutputSchema = z.object({
-  suggestedCombinations: z
+const AnalyzeEntryOutputSchema = z.object({
+  summary: z
+    .string()
+    .describe('A concise one-paragraph summary of the journal entry.'),
+  sentiment: z
+    .enum(['positive', 'negative', 'neutral'])
+    .describe('The overall sentiment of the entry.'),
+  keyThemes: z
     .array(z.string())
-    .describe(
-      'An array of suggested feature combinations for A/B testing, based on the provided feature list and testing goals.'
-    ),
-  reasoning: z
-    .string()
-    .describe(
-      'The AI agents reasoning for suggesting the feature combinations.'
-    ),
+    .describe('A list of 3-5 key themes or topics mentioned in the entry.'),
+  actionableSuggestion: z.string().describe('A gentle, actionable suggestion based on the entry\'s content to help the user.'),
 });
-export type SuggestFeatureCombinationsOutput = z.infer<
-  typeof SuggestFeatureCombinationsOutputSchema
->;
+export type AnalyzeEntryOutput = z.infer<typeof AnalyzeEntryOutputSchema>;
 
-export async function suggestFeatureCombinations(
-  input: SuggestFeatureCombinationsInput
-): Promise<SuggestFeatureCombinationsOutput> {
-  return suggestFeatureCombinationsFlow(input);
+export async function analyzeEntry(
+  input: AnalyzeEntryInput
+): Promise<AnalyzeEntryOutput> {
+  return analyzeEntryFlow(input);
 }
 
 const prompt = ai.definePrompt({
-  name: 'suggestFeatureCombinationsPrompt',
-  input: {schema: SuggestFeatureCombinationsInputSchema},
-  output: {schema: SuggestFeatureCombinationsOutputSchema},
-  prompt: `You are an expert product manager specializing in A/B testing.
+  name: 'analyzeEntryPrompt',
+  input: {schema: AnalyzeEntryInputSchema},
+  output: {schema: AnalyzeEntryOutputSchema},
+  prompt: `You are a compassionate and insightful journaling assistant. Your goal is to help the user reflect on their thoughts and feelings.
 
-You will use the provided information to suggest feature combinations for A/B testing that align with the specified testing goals.
+Analyze the following journal entry. Based on the text, provide:
+1.  A brief, gentle summary of the entry.
+2.  The overall sentiment (positive, negative, or neutral).
+3.  A list of the key themes or topics.
+4.  One kind, actionable suggestion that might help the user based on what they wrote. For example, if they seem stressed, you could suggest a short walk or a breathing exercise.
 
-Feature List: {{{featureList}}}
-Testing Goals: {{{testingGoals}}}
-
-Suggest at least 3 feature combinations, and explain your reasoning for suggesting each combination. Return the combinations as a numbered list in the suggestedCombinations array.
+Journal Entry:
+{{{entryText}}}
 `,
 });
 
-const suggestFeatureCombinationsFlow = ai.defineFlow(
+const analyzeEntryFlow = ai.defineFlow(
   {
-    name: 'suggestFeatureCombinationsFlow',
-    inputSchema: SuggestFeatureCombinationsInputSchema,
-    outputSchema: SuggestFeatureCombinationsOutputSchema,
+    name: 'analyzeEntryFlow',
+    inputSchema: AnalyzeEntryInputSchema,
+    outputSchema: AnalyzeEntryOutputSchema,
   },
   async input => {
     const {output} = await prompt(input);

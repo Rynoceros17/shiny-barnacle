@@ -5,15 +5,15 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
 } from '@/components/ui/sidebar';
-import { LayoutDashboard, SlidersHorizontal, TestTube2, BrainCircuit } from 'lucide-react';
+import { LayoutDashboard, BookOpen, PlusSquare, BrainCircuit } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/features', label: 'Features', icon: SlidersHorizontal },
-  { href: '/ab-testing', label: 'A/B Tests', icon: TestTube2 },
-  { href: '/ai-suggester', label: 'AI Suggester', icon: BrainCircuit },
+  { href: '/features', label: 'Journal', icon: BookOpen },
+  { href: '/ab-testing', label: 'New Entry', icon: PlusSquare },
+  { href: '/ai-suggester', label: 'Insights', icon: BrainCircuit },
 ];
 
 export function MainNav() {
