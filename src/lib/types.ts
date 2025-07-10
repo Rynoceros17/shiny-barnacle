@@ -1,10 +1,12 @@
-export type Mood = "happy" | "neutral" | "sad";
-
-export interface JournalEntry {
+export interface Folder {
   id: string;
+  name: string;
+}
+
+export interface Entry {
+  id: string;
+  folderId: string;
   title: string;
   content: string;
-  date: string;
-  mood: Mood;
-  tags: string[];
+  createdAt: string;
 }
