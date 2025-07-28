@@ -50,6 +50,7 @@ const Arena = () => {
     const [hand, setHand] = useState<CardData[]>([]);
     const [deployedTroops, setDeployedTroops] = useState<DeployedTroop[]>([]);
     const [gameOver, setGameOver] = useState<'player' | 'enemy' | null>(null);
+    const [previewPosition, setPreviewPosition] = useState<{ x: number, y: number } | null>(null);
 
     const restartGame = useCallback(() => {
         setPlayerTowers(JSON.parse(JSON.stringify(initialPlayerTowers)));
@@ -212,9 +213,28 @@ const Arena = () => {
         }
     };
 
-    const [, drop] = useDrop(() => ({
+    const [{ isOver }, drop] = useDrop(() => ({
         accept: 'card',
-        drop: (item: { card: CardData }, monitor) => handleDrop(item.card, monitor),
+        drop: (item: { card: CardData }, monitor) => {
+            handleDrop(item.card, monitor);
+            setPreviewPosition(null);
+        },
+        hover: (item, monitor) => {
+            const offset = monitor.getClientOffset();
+            const battlefieldRect = document.querySelector('.battlefield-drop-zone')?.getBoundingClientRect();
+            if (offset && battlefieldRect) {
+                const x = offset.x - battlefieldRect.left;
+                const y = offset.y - battlefieldRect.top;
+                 if (y > battlefieldRect.height / 2) {
+                     setPreviewPosition({ x, y });
+                } else {
+                    setPreviewPosition(null);
+                }
+            }
+        },
+        collect: (monitor) => ({
+            isOver: !!monitor.isOver(),
+        }),
     }));
     
     return (
@@ -251,6 +271,18 @@ const Arena = () => {
                     <Troop key={troop.id} troopData={troop} />
                 ))}
             </div>
+
+            {/* Placement Preview */}
+            {isOver && previewPosition && (
+                 <div
+                    className="absolute w-12 h-12 bg-white/30 rounded-full pointer-events-none"
+                    style={{
+                        top: `${previewPosition.y - 24}px`,
+                        left: `${previewPosition.x - 24}px`,
+                    }}
+                 ></div>
+            )}
+
 
             {/* Player Hand */}
             <div className="absolute bottom-4 w-full flex justify-center items-center gap-2 px-4">
