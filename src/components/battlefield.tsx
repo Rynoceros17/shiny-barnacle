@@ -42,8 +42,7 @@ const initialEnemyTowers: TowerData[] = [
     { id: 'e-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
 ];
 
-
-const Battlefield = () => {
+const Arena = () => {
     const [playerTowers, setPlayerTowers] = useState<TowerData[]>([]);
     const [enemyTowers, setEnemyTowers] = useState<TowerData[]>([]);
     const [elixir, setElixir] = useState(0);
@@ -51,13 +50,22 @@ const Battlefield = () => {
     const [hand, setHand] = useState<CardData[]>([]);
     const [deployedTroops, setDeployedTroops] = useState<DeployedTroop[]>([]);
     const [gameOver, setGameOver] = useState<'player' | 'enemy' | null>(null);
-    const [isClient, setIsClient] = useState(false);
 
-    // Ensure client-side logic runs only after mounting
-    useEffect(() => {
-        setIsClient(true);
-        restartGame();
+    const restartGame = useCallback(() => {
+        setPlayerTowers(JSON.parse(JSON.stringify(initialPlayerTowers)));
+        setEnemyTowers(JSON.parse(JSON.stringify(initialEnemyTowers)));
+        setElixir(5);
+        setEnemyElixir(5);
+        // Shuffle deck and draw initial hand
+        const shuffled = [...deck].sort(() => 0.5 - Math.random());
+        setHand(shuffled.slice(0, 4));
+        setDeployedTroops([]);
+        setGameOver(null);
     }, []);
+
+    useEffect(() => {
+        restartGame();
+    }, [restartGame]);
 
     const findClosestTarget = useCallback((troop: DeployedTroop, allTowers: TowerData[]) => {
         const opposingTowers = allTowers.filter(t => t.owner !== troop.owner && t.hp > 0);
@@ -79,7 +87,7 @@ const Battlefield = () => {
 
     // Game Loop
     useEffect(() => {
-        if (gameOver || !isClient) return;
+        if (gameOver) return;
 
         const gameInterval = setInterval(() => {
             setDeployedTroops(currentTroops => {
@@ -120,21 +128,20 @@ const Battlefield = () => {
         }, 500); // Troop update rate
 
         return () => clearInterval(gameInterval);
-    }, [playerTowers, enemyTowers, findClosestTarget, gameOver, isClient]);
+    }, [playerTowers, enemyTowers, findClosestTarget, gameOver]);
 
      // Check for game over
     useEffect(() => {
-         if (!isClient) return;
         if (playerTowers.some(t => t.type === 'king' && t.hp <= 0)) {
             setGameOver('enemy');
         } else if (enemyTowers.some(t => t.type === 'king' && t.hp <= 0)) {
             setGameOver('player');
         }
-    }, [playerTowers, enemyTowers, isClient]);
+    }, [playerTowers, enemyTowers]);
     
     // Enemy AI Logic
     useEffect(() => {
-        if (gameOver || !isClient) return;
+        if (gameOver) return;
         
         const deployEnemyTroop = () => {
             if (enemyElixir < 3) return; // Simple check to avoid constant deployment
@@ -159,11 +166,11 @@ const Battlefield = () => {
         const enemyAIInterval = setInterval(deployEnemyTroop, 4000); // Enemy tries to play a card every 4s
         
         return () => clearInterval(enemyAIInterval);
-    }, [enemyElixir, gameOver, isClient]);
+    }, [enemyElixir, gameOver]);
 
 
     const handleDrop = (card: CardData, monitor: any) => {
-        if (gameOver || !isClient) return;
+        if (gameOver) return;
         if (elixir >= card.elixir) {
             const offset = monitor.getClientOffset();
             const battlefieldRect = document.querySelector('.battlefield-drop-zone')?.getBoundingClientRect();
@@ -209,76 +216,77 @@ const Battlefield = () => {
         accept: 'card',
         drop: (item: { card: CardData }, monitor) => handleDrop(item.card, monitor),
     }));
-
-    const restartGame = () => {
-        setPlayerTowers(JSON.parse(JSON.stringify(initialPlayerTowers)));
-        setEnemyTowers(JSON.parse(JSON.stringify(initialEnemyTowers)));
-        setElixir(5);
-        setEnemyElixir(5);
-        // Shuffle deck and draw initial hand
-        const shuffled = [...deck].sort(() => 0.5 - Math.random());
-        setHand(shuffled.slice(0, 4));
-        setDeployedTroops([]);
-        setGameOver(null);
-    }
     
+    return (
+        <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
+            
+            {gameOver && (
+                <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center z-50">
+                    <h2 className="text-5xl font-bold text-white mb-4">{gameOver === 'player' ? 'You Win!' : 'You Lose!'}</h2>
+                    <button onClick={restartGame} className="px-6 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400">
+                        Play Again
+                    </button>
+                </div>
+            )}
+
+            {/* Enemy Side */}
+            {enemyTowers.map(tower => (
+                <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
+            ))}
+            
+            {/* River */}
+            <div className="absolute top-1/2 left-0 w-full h-1 bg-blue-500 -translate-y-1/2"></div>
+            <div className="absolute top-1/2 left-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{left: ARENA_WIDTH/2 - 120}}></div>
+            <div className="absolute top-1/2 right-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{right: ARENA_WIDTH/2 - 120}}></div>
+
+
+            {/* Player Side */}
+             {playerTowers.map(tower => (
+                <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
+            ))}
+
+            {/* Drop Zone & Troops */}
+            <div ref={drop} className="absolute inset-0">
+                {deployedTroops.map(troop => (
+                    <Troop key={troop.id} troopData={troop} />
+                ))}
+            </div>
+
+            {/* Player Hand */}
+            <div className="absolute bottom-4 w-full flex justify-center items-center gap-2 px-4">
+                {hand.map(card => (
+                    <Card key={card.id} data={card} />
+                ))}
+            </div>
+
+            {/* Elixir Bars */}
+            <div className="absolute top-4 w-full px-8">
+                 <ElixirBar elixir={enemyElixir} setElixir={setEnemyElixir} isEnemy />
+            </div>
+             <div className="absolute bottom-[130px] w-full px-8">
+                <ElixirBar elixir={elixir} setElixir={setElixir} />
+            </div>
+        </div>
+    );
+};
+
+
+const Battlefield = () => {
+    const [isClient, setIsClient] = useState(false);
+
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
+
     if (!isClient) {
         return null; // Render nothing on the server
     }
 
     return (
         <DndProvider backend={HTML5Backend}>
-            <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
-                
-                {gameOver && (
-                    <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center z-50">
-                        <h2 className="text-5xl font-bold text-white mb-4">{gameOver === 'player' ? 'You Win!' : 'You Lose!'}</h2>
-                        <button onClick={restartGame} className="px-6 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400">
-                            Play Again
-                        </button>
-                    </div>
-                )}
-
-                {/* Enemy Side */}
-                {enemyTowers.map(tower => (
-                    <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
-                ))}
-                
-                {/* River */}
-                <div className="absolute top-1/2 left-0 w-full h-1 bg-blue-500 -translate-y-1/2"></div>
-                <div className="absolute top-1/2 left-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{left: ARENA_WIDTH/2 - 120}}></div>
-                <div className="absolute top-1/2 right-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{right: ARENA_WIDTH/2 - 120}}></div>
-
-
-                {/* Player Side */}
-                 {playerTowers.map(tower => (
-                    <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
-                ))}
-
-                {/* Drop Zone & Troops */}
-                <div ref={drop} className="absolute inset-0">
-                    {deployedTroops.map(troop => (
-                        <Troop key={troop.id} troopData={troop} />
-                    ))}
-                </div>
-
-                {/* Player Hand */}
-                <div className="absolute bottom-4 w-full flex justify-center items-center gap-2 px-4">
-                    {hand.map(card => (
-                        <Card key={card.id} data={card} />
-                    ))}
-                </div>
-
-                {/* Elixir Bars */}
-                <div className="absolute top-4 w-full px-8">
-                     <ElixirBar elixir={enemyElixir} setElixir={setEnemyElixir} isEnemy />
-                </div>
-                 <div className="absolute bottom-[130px] w-full px-8">
-                    <ElixirBar elixir={elixir} setElixir={setElixir} />
-                </div>
-            </div>
+            <Arena />
         </DndProvider>
     );
-};
+}
 
 export default Battlefield;
