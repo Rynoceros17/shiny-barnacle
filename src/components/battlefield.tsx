@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useDrop } from 'react-dnd';
+import { Shield, Swords } from 'lucide-react';
 
 import Tower from './tower';
-import Card from './card';
 import ElixirBar from './elixir-bar';
 import Troop from './troop';
 import { deck, CardData } from '@/lib/cards';
@@ -53,8 +53,7 @@ interface BattlefieldProps {
     setHand: React.Dispatch<React.SetStateAction<CardData[]>>;
 }
 
-
-const Battlefield = ({ setHand }: BattlefieldProps) => {
+const Arena = ({ setHand }: BattlefieldProps) => {
     const [playerTowers, setPlayerTowers] = useState<TowerData[]>([]);
     const [enemyTowers, setEnemyTowers] = useState<TowerData[]>([]);
     const [elixir, setElixir] = useState(0);
@@ -64,11 +63,6 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
     const [deployedBuildings, setDeployedBuildings] = useState<DeployedBuilding[]>([]);
     const [gameOver, setGameOver] = useState<'player' | 'enemy' | null>(null);
     const [previewPosition, setPreviewPosition] = useState<{ x: number, y: number } | null>(null);
-    const [isClient, setIsClient] = useState(false);
-
-    useEffect(() => {
-        setIsClient(true);
-    }, []);
 
     const restartGame = useCallback(() => {
         setPlayerTowers(JSON.parse(JSON.stringify(initialPlayerTowers)));
@@ -87,10 +81,8 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
     }, [setHand]);
 
     useEffect(() => {
-        if (isClient) {
-            restartGame();
-        }
-    }, [isClient, restartGame]);
+        restartGame();
+    }, [restartGame]);
     
     const findClosestTarget = useCallback((troop: DeployedTroop, allTowers: TowerData[], allBuildings: DeployedBuilding[]) => {
         const opposingOwner = troop.owner === 'player' ? 'enemy' : 'player';
@@ -116,7 +108,7 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
 
     // Game Loop
     useEffect(() => {
-        if (gameOver || !isClient) return;
+        if (gameOver) return;
 
         const gameInterval = setInterval(() => {
             setDeployedTroops(currentTroops => {
@@ -173,21 +165,20 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         }, 500); // Troop update rate
 
         return () => clearInterval(gameInterval);
-    }, [playerTowers, enemyTowers, deployedBuildings, findClosestTarget, gameOver, isClient]);
+    }, [playerTowers, enemyTowers, deployedBuildings, findClosestTarget, gameOver]);
 
      // Check for game over
     useEffect(() => {
-        if (!isClient) return;
         if (playerTowers.some(t => t.type === 'king' && t.hp <= 0)) {
             setGameOver('enemy');
         } else if (enemyTowers.some(t => t.type === 'king' && t.hp <= 0)) {
             setGameOver('player');
         }
-    }, [playerTowers, enemyTowers, isClient]);
+    }, [playerTowers, enemyTowers]);
     
     // Enemy AI Logic
     useEffect(() => {
-        if (gameOver || !isClient) return;
+        if (gameOver) return;
         
         const deployEnemyTroop = () => {
             if (enemyElixir < 3) return; 
@@ -215,7 +206,7 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         const enemyAIInterval = setInterval(deployEnemyTroop, 4000);
         
         return () => clearInterval(enemyAIInterval);
-    }, [enemyElixir, gameOver, isClient]);
+    }, [enemyElixir, gameOver]);
 
 
     const handleDrop = (card: CardData, monitor: any) => {
@@ -233,6 +224,8 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
                 console.log("Cannot deploy on enemy territory!");
                 return;
             }
+            
+            console.log(`Player placed ${card.name} at {x: ${x}, y: ${y}}`);
 
             setElixir((prev) => prev - card.elixir);
 
@@ -322,12 +315,7 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         }),
     }), [elixir, gameOver, localHand]);
     
-    if (!isClient) {
-        return <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}></div>;
-    }
-    
     const showPreview = isOver && canDrop && previewPosition && draggedCard && elixir >= draggedCard.elixir;
-
 
     return (
         <div ref={drop} className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
@@ -398,6 +386,16 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         </div>
     );
 };
+
+
+const Battlefield = ({ setHand }: { setHand: React.Dispatch<React.SetStateAction<CardData[]>>}) => {
+    const [isClient, setIsClient] = useState(false);
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
+
+    return isClient ? <Arena setHand={setHand} /> : <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}></div>;
+}
 
 
 export default Battlefield;
