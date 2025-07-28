@@ -1,7 +1,7 @@
+
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 
 const fontSans = Inter({
@@ -10,8 +10,8 @@ const fontSans = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'RoadBlogger',
-  description: 'Your personal corner on the web.',
+  title: 'Clash Prototype',
+  description: 'A prototype of a card-based battle game.',
 };
 
 export default function RootLayout({
@@ -23,7 +23,6 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={cn('min-h-screen bg-background font-sans antialiased', fontSans.variable)}>
         {children}
-        <Toaster />
       </body>
     </html>
   );
