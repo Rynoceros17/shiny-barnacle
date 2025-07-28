@@ -1,4 +1,3 @@
-
 export interface CardData {
   id: string;
   name: string;
@@ -9,6 +8,7 @@ export interface CardData {
   stats: {
     hitpoints?: number;
     damage?: number;
+    // Troops move at different speeds. Units: pixels per game tick.
     speed?: 'slow' | 'medium' | 'fast';
   };
   image: string;
@@ -80,6 +80,34 @@ export const deck: CardData[] = [
       damage: 243
     },
     image: '/cards/arrows.png'
+  },
+  {
+    id: 'pekka',
+    name: 'P.E.K.K.A',
+    elixir: 7,
+    type: 'troop',
+    rarity: 'epic',
+    description: 'A heavy-hitting, slow-moving melee fighter. Deals massive damage.',
+    stats: {
+      hitpoints: 3458,
+      damage: 678,
+      speed: 'slow',
+    },
+    image: '/cards/pekka.png'
+  },
+  {
+    id: 'wizard',
+    name: 'Wizard',
+    elixir: 5,
+    type: 'troop',
+    rarity: 'rare',
+    description: 'Shoots fireballs from his hands. A master of area damage.',
+    stats: {
+      hitpoints: 598,
+      damage: 234,
+      speed: 'medium',
+    },
+    image: '/cards/wizard.png'
   }
 ];
 

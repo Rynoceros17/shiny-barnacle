@@ -1,36 +1,29 @@
-
 'use client';
-import React, { useState, useEffect } from 'react';
-import { CardData } from '@/lib/cards';
+import React from 'react';
+import type { DeployedTroop } from './battlefield';
+import { Swords } from 'lucide-react';
 
 interface TroopProps {
-  card: CardData;
-  initialPosition: { x: number; y: number };
+  troopData: DeployedTroop;
 }
 
-const Troop = ({ card, initialPosition }: TroopProps) => {
-  const [position, setPosition] = useState(initialPosition);
+const Troop = ({ troopData }: TroopProps) => {
+  const { card, position, owner } = troopData;
 
-  useEffect(() => {
-    // Animate troop moving up the screen
-    const interval = setInterval(() => {
-      setPosition(prev => ({ ...prev, y: prev.y - 5 }));
-    }, 100);
+  // Render nothing if troop is off-screen (e.g. after being defeated)
+  if (position.y < -50 || position.y > 800) return null; 
 
-    // Clean up when troop goes off-screen or is destroyed
-    return () => clearInterval(interval);
-  }, []);
-
-  if (position.y < -50) return null; // Remove when off-screen
+  const borderColor = owner === 'player' ? 'border-blue-700' : 'border-red-700';
 
   return (
     <div
-      className="absolute transition-all duration-100 ease-linear"
-      style={{ top: `${position.y}px`, left: `${position.x}px` }}
+      className="absolute transition-all duration-100 ease-linear flex flex-col items-center"
+      style={{ top: `${position.y - 24}px`, left: `${position.x - 24}px`, transform: `translateX(-50%) translateY(-50%)` }}
     >
-        <div className="w-12 h-12 bg-blue-400 rounded-full flex items-center justify-center border-4 border-blue-800 shadow-lg">
-            <p className="text-white font-bold text-xs text-center">{card.name}</p>
+        <div className={`w-12 h-12 bg-gray-400/50 backdrop-blur-sm rounded-full flex items-center justify-center border-4 ${borderColor} shadow-lg`}>
+            <Swords className={owner === 'player' ? 'text-blue-200' : 'text-red-200'}/>
         </div>
+        <p className="text-white text-[10px] bg-black/50 px-1 rounded-sm">{card.name}</p>
     </div>
   );
 };
