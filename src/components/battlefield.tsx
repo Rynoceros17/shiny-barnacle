@@ -238,65 +238,65 @@ const Arena = () => {
     }));
     
     return (
-        <div ref={drop} className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
-            
-            {gameOver && (
-                <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center z-50">
-                    <h2 className="text-5xl font-bold text-white mb-4">{gameOver === 'player' ? 'You Win!' : 'You Lose!'}</h2>
-                    <button onClick={restartGame} className="px-6 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400">
-                        Play Again
-                    </button>
-                </div>
-            )}
+        <div className="flex flex-col items-center">
+            <div ref={drop} className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
+                
+                {gameOver && (
+                    <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center z-50">
+                        <h2 className="text-5xl font-bold text-white mb-4">{gameOver === 'player' ? 'You Win!' : 'You Lose!'}</h2>
+                        <button onClick={restartGame} className="px-6 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400">
+                            Play Again
+                        </button>
+                    </div>
+                )}
 
-            {/* Enemy Side */}
-            {enemyTowers.map(tower => (
-                <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
-            ))}
-            
-            {/* River */}
-            <div className="absolute top-1/2 left-0 w-full h-1 bg-blue-500 -translate-y-1/2"></div>
-            <div className="absolute top-1/2 left-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{left: ARENA_WIDTH/2 - 120}}></div>
-            <div className="absolute top-1/2 right-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{right: ARENA_WIDTH/2 - 120}}></div>
-
-
-            {/* Player Side */}
-             {playerTowers.map(tower => (
-                <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
-            ))}
-
-            {/* Troops */}
-            <div className="absolute inset-0 pointer-events-none">
-                {deployedTroops.map(troop => (
-                    <Troop key={troop.id} troopData={troop} />
+                {/* Enemy Side */}
+                {enemyTowers.map(tower => (
+                    <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
                 ))}
+                
+                {/* River */}
+                <div className="absolute top-1/2 left-0 w-full h-1 bg-blue-500 -translate-y-1/2"></div>
+                <div className="absolute top-1/2 left-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{left: ARENA_WIDTH/2 - 120}}></div>
+                <div className="absolute top-1/2 right-8 w-16 h-8 bg-yellow-600 -translate-y-1/2 rounded-b-md border-4 border-yellow-700 border-t-0" style={{right: ARENA_WIDTH/2 - 120}}></div>
+
+
+                {/* Player Side */}
+                {playerTowers.map(tower => (
+                    <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
+                ))}
+
+                {/* Troops */}
+                <div className="absolute inset-0 pointer-events-none">
+                    {deployedTroops.map(troop => (
+                        <Troop key={troop.id} troopData={troop} />
+                    ))}
+                </div>
+
+                {/* Placement Preview */}
+                {isOver && previewPosition && (
+                    <div
+                        className="absolute w-12 h-12 bg-white/30 rounded-full pointer-events-none"
+                        style={{
+                            top: `${previewPosition.y - 24}px`,
+                            left: `${previewPosition.x - 24}px`,
+                        }}
+                    ></div>
+                )}
+
+                {/* Elixir Bars */}
+                <div className="absolute top-4 w-full px-8">
+                    <ElixirBar elixir={enemyElixir} setElixir={setEnemyElixir} isEnemy />
+                </div>
+                <div className="absolute bottom-4 w-full px-8">
+                    <ElixirBar elixir={elixir} setElixir={setElixir} />
+                </div>
             </div>
-
-            {/* Placement Preview */}
-            {isOver && previewPosition && (
-                 <div
-                    className="absolute w-12 h-12 bg-white/30 rounded-full pointer-events-none"
-                    style={{
-                        top: `${previewPosition.y - 24}px`,
-                        left: `${previewPosition.x - 24}px`,
-                    }}
-                 ></div>
-            )}
-
-
             {/* Player Hand */}
-            <div className="absolute bottom-4 w-full flex justify-center items-center gap-2 px-4">
+            <div className="w-full flex justify-center items-center gap-2 px-4 py-4 bg-gray-900 rounded-b-lg">
                 {hand.map(card => (
                     <Card key={card.id} data={card} />
                 ))}
-            </div>
-
-            {/* Elixir Bars */}
-            <div className="absolute top-4 w-full px-8">
-                 <ElixirBar elixir={enemyElixir} setElixir={setEnemyElixir} isEnemy />
-            </div>
-             <div className="absolute bottom-[130px] w-full px-8">
-                <ElixirBar elixir={elixir} setElixir={setElixir} />
             </div>
         </div>
     );
