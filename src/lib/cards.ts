@@ -25,7 +25,7 @@ export const deck: CardData[] = [
     stats: {
       hitpoints: 1452,
       damage: 167,
-      speed: 'medium',
+      speed: 'fast',
     },
     image: '/cards/knight.png',
   },
@@ -39,7 +39,7 @@ export const deck: CardData[] = [
     stats: {
       hitpoints: 254,
       damage: 86,
-      speed: 'medium',
+      speed: 'fast',
     },
      image: '/cards/archers.png',
   },
@@ -53,7 +53,7 @@ export const deck: CardData[] = [
     stats: {
       hitpoints: 3344,
       damage: 211,
-      speed: 'slow',
+      speed: 'fast',
     },
     image: '/cards/giant.png',
   },
@@ -91,7 +91,7 @@ export const deck: CardData[] = [
     stats: {
       hitpoints: 3458,
       damage: 678,
-      speed: 'slow',
+      speed: 'fast',
     },
     image: '/cards/pekka.png'
   },
@@ -105,7 +105,7 @@ export const deck: CardData[] = [
     stats: {
       hitpoints: 598,
       damage: 234,
-      speed: 'medium',
+      speed: 'fast',
     },
     image: '/cards/wizard.png'
   },
