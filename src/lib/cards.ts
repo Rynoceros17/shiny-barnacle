@@ -108,6 +108,19 @@ export const deck: CardData[] = [
       speed: 'medium',
     },
     image: '/cards/wizard.png'
+  },
+  {
+    id: 'cannon',
+    name: 'Cannon',
+    elixir: 3,
+    type: 'building',
+    rarity: 'common',
+    description: 'A defensive building that shoots at ground troops. A great distraction.',
+     stats: {
+      hitpoints: 742,
+      damage: 127,
+    },
+    image: '/cards/cannon.png',
   }
 ];
 

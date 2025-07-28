@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -19,6 +18,15 @@ export interface DeployedTroop {
   owner: 'player' | 'enemy';
   targetId: string | null;
 }
+
+export interface DeployedBuilding {
+    id: string;
+    card: CardData;
+    position: { x: number, y: number };
+    hp: number;
+    owner: 'player' | 'enemy';
+}
+
 
 export interface TowerData {
     id: string;
@@ -53,6 +61,7 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
     const [enemyElixir, setEnemyElixir] = useState(0);
     const [localHand, setLocalHand] = useState<CardData[]>([]);
     const [deployedTroops, setDeployedTroops] = useState<DeployedTroop[]>([]);
+    const [deployedBuildings, setDeployedBuildings] = useState<DeployedBuilding[]>([]);
     const [gameOver, setGameOver] = useState<'player' | 'enemy' | null>(null);
     const [previewPosition, setPreviewPosition] = useState<{ x: number, y: number } | null>(null);
     const [isClient, setIsClient] = useState(false);
@@ -66,12 +75,14 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         setEnemyTowers(JSON.parse(JSON.stringify(initialEnemyTowers)));
         setElixir(5);
         setEnemyElixir(5);
-        // Shuffle deck and draw initial hand
+        
         const shuffled = [...deck].sort(() => 0.5 - Math.random());
         const newHand = shuffled.slice(0, 4);
         setLocalHand(newHand);
         setHand(newHand);
+        
         setDeployedTroops([]);
+        setDeployedBuildings([]);
         setGameOver(null);
     }, [setHand]);
 
@@ -81,22 +92,26 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         }
     }, [isClient, restartGame]);
     
-    const findClosestTarget = useCallback((troop: DeployedTroop, allTowers: TowerData[]) => {
-        const opposingTowers = allTowers.filter(t => t.owner !== troop.owner && t.hp > 0);
-        if (opposingTowers.length === 0) return null;
+    const findClosestTarget = useCallback((troop: DeployedTroop, allTowers: TowerData[], allBuildings: DeployedBuilding[]) => {
+        const opposingOwner = troop.owner === 'player' ? 'enemy' : 'player';
+        const opposingTowers = allTowers.filter(t => t.owner === opposingOwner && t.hp > 0);
+        const opposingBuildings = allBuildings.filter(b => b.owner === opposingOwner && b.hp > 0);
+        
+        const targets = [...opposingTowers.map(t => ({id: t.id, position: TOWER_POSITIONS[t.id]})), ...opposingBuildings.map(b => ({id: b.id, position: b.position}))];
 
-        let closestTower: TowerData | null = null;
+        if (targets.length === 0) return null;
+
+        let closestTarget: {id: string, position: {x: number, y: number}} | null = null;
         let minDistance = Infinity;
 
-        opposingTowers.forEach(tower => {
-            const towerPos = TOWER_POSITIONS[tower.id];
-            const distance = Math.hypot(troop.position.x - towerPos.x, troop.position.y - towerPos.y);
+        targets.forEach(target => {
+            const distance = Math.hypot(troop.position.x - target.position.x, troop.position.y - target.position.y);
             if (distance < minDistance) {
                 minDistance = distance;
-                closestTower = tower;
+                closestTarget = target;
             }
         });
-        return closestTower?.id || null;
+        return closestTarget?.id || null;
     }, []);
 
     // Game Loop
@@ -106,15 +121,20 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         const gameInterval = setInterval(() => {
             setDeployedTroops(currentTroops => {
                 const allTowers = [...playerTowers, ...enemyTowers];
+                const allBuildings = [...deployedBuildings];
+
                 return currentTroops.map(troop => {
                     let currentTargetId = troop.targetId;
-                     if (!currentTargetId || !TOWER_POSITIONS[currentTargetId] || allTowers.find(t => t.id === currentTargetId && t.hp <= 0)) {
-                         const newTargetId = findClosestTarget(troop, allTowers);
+                     if (!currentTargetId || ![...allTowers.map(t => t.id), ...allBuildings.map(b => b.id)].includes(currentTargetId) || (allTowers.find(t => t.id === currentTargetId)?.hp ?? 0) <= 0 && (allBuildings.find(b => b.id === currentTargetId)?.hp ?? 0) <= 0) {
+                         const newTargetId = findClosestTarget(troop, allTowers, allBuildings);
                          currentTargetId = newTargetId;
                          if (!newTargetId) return troop; // No valid targets left
                     }
                     
-                    const targetPos = TOWER_POSITIONS[currentTargetId!];
+                    const targetTower = allTowers.find(t => t.id === currentTargetId);
+                    const targetBuilding = allBuildings.find(b => b.id === currentTargetId);
+                    const targetPos = targetTower ? TOWER_POSITIONS[currentTargetId!] : targetBuilding!.position;
+
                     const distance = Math.hypot(troop.position.x - targetPos.x, troop.position.y - targetPos.y);
                     const speed = troop.card.stats?.speed === 'fast' ? 8 : troop.card.stats?.speed === 'medium' ? 6 : 4;
 
@@ -131,18 +151,29 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
                     } else { // Attack target
                         const damage = troop.card.stats?.damage || 50;
                         if (troop.owner === 'player') {
-                             setEnemyTowers(towers => towers.map(t => t.id === currentTargetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
+                             if (targetTower) {
+                                setEnemyTowers(towers => towers.map(t => t.id === currentTargetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
+                             } else {
+                                setDeployedBuildings(buildings => buildings.map(b => b.id === currentTargetId ? {...b, hp: Math.max(0, b.hp - damage)} : b));
+                             }
                         } else {
-                             setPlayerTowers(towers => towers.map(t => t.id === currentTargetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
+                            if (targetTower) {
+                                setPlayerTowers(towers => towers.map(t => t.id === currentTargetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
+                            } else {
+                                setDeployedBuildings(buildings => buildings.map(b => b.id === currentTargetId ? {...b, hp: Math.max(0, b.hp - damage)} : b));
+                            }
                         }
                         return {...troop, targetId: currentTargetId};
                     }
                 }).filter(troop => troop.hp > 0);
             });
+
+             setDeployedBuildings(b => b.filter(building => building.hp > 0));
+
         }, 500); // Troop update rate
 
         return () => clearInterval(gameInterval);
-    }, [playerTowers, enemyTowers, findClosestTarget, gameOver, isClient]);
+    }, [playerTowers, enemyTowers, deployedBuildings, findClosestTarget, gameOver, isClient]);
 
      // Check for game over
     useEffect(() => {
@@ -159,26 +190,29 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         if (gameOver || !isClient) return;
         
         const deployEnemyTroop = () => {
-            if (enemyElixir < 3) return; // Simple check to avoid constant deployment
-            const cardToPlay = deck.find(c => c.type === 'troop' && c.elixir <= enemyElixir);
-            if (cardToPlay) {
+            if (enemyElixir < 3) return; 
+            const cardToPlay = deck[Math.floor(Math.random() * deck.length)];
+
+            if (cardToPlay && cardToPlay.elixir <= enemyElixir) {
                 setEnemyElixir(prev => prev - cardToPlay.elixir);
                 const x = Math.random() * (ARENA_WIDTH - 80) + 40;
-                const y = Math.random() * (ARENA_HEIGHT / 2 - 80) + 40; // Deploy in their territory
-
-                const newTroop: DeployedTroop = {
-                    id: `troop-${Date.now()}-${Math.random()}`,
-                    card: cardToPlay,
-                    position: { x, y },
-                    hp: cardToPlay.stats?.hitpoints || 500,
-                    owner: 'enemy',
-                    targetId: null, // will be found in the game loop
-                };
-                setDeployedTroops(prev => [...prev, newTroop]);
+                
+                if (cardToPlay.type === 'troop') {
+                    const y = Math.random() * (ARENA_HEIGHT / 2 - 80) + 40;
+                    const newTroop: DeployedTroop = {
+                        id: `troop-${Date.now()}-${Math.random()}`,
+                        card: cardToPlay,
+                        position: { x, y },
+                        hp: cardToPlay.stats?.hitpoints || 500,
+                        owner: 'enemy',
+                        targetId: null,
+                    };
+                    setDeployedTroops(prev => [...prev, newTroop]);
+                }
             }
         };
 
-        const enemyAIInterval = setInterval(deployEnemyTroop, 4000); // Enemy tries to play a card every 4s
+        const enemyAIInterval = setInterval(deployEnemyTroop, 4000);
         
         return () => clearInterval(enemyAIInterval);
     }, [enemyElixir, gameOver, isClient]);
@@ -194,25 +228,58 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
             const x = offset.x - battlefieldRect.left;
             const y = offset.y - battlefieldRect.top;
 
-            if (y < battlefieldRect.height / 2) {
+            const canPlaceOnEnemySide = card.type === 'spell';
+            if (!canPlaceOnEnemySide && y < battlefieldRect.height / 2) {
                 console.log("Cannot deploy on enemy territory!");
-                return;
-            }
-            if (card.type !== 'troop') {
-                console.log("Only troops can be deployed in this prototype.");
                 return;
             }
 
             setElixir((prev) => prev - card.elixir);
-            const newTroop: DeployedTroop = {
-                id: `troop-${Date.now()}-${Math.random()}`,
-                card,
-                position: { x, y },
-                hp: card.stats?.hitpoints || 500,
-                owner: 'player',
-                targetId: null // will be found in the game loop
-            };
-            setDeployedTroops((prev) => [...prev, newTroop]);
+
+            if (card.type === 'troop') {
+                const newTroop: DeployedTroop = {
+                    id: `troop-${Date.now()}-${Math.random()}`,
+                    card,
+                    position: { x, y },
+                    hp: card.stats?.hitpoints || 500,
+                    owner: 'player',
+                    targetId: null
+                };
+                setDeployedTroops((prev) => [...prev, newTroop]);
+            } else if (card.type === 'building') {
+                 const newBuilding: DeployedBuilding = {
+                    id: `building-${Date.now()}-${Math.random()}`,
+                    card,
+                    position: { x, y },
+                    hp: card.stats?.hitpoints || 500,
+                    owner: 'player',
+                };
+                setDeployedBuildings((prev) => [...prev, newBuilding]);
+            } else if (card.type === 'spell') {
+                const spellDamage = card.stats?.damage || 0;
+                const spellRadius = 75; // Example radius
+                
+                // Damage enemy troops
+                setDeployedTroops(troops => troops.map(troop => {
+                    if (troop.owner === 'enemy') {
+                        const distance = Math.hypot(x - troop.position.x, y - troop.position.y);
+                        if (distance <= spellRadius) {
+                            return { ...troop, hp: Math.max(0, troop.hp - spellDamage) };
+                        }
+                    }
+                    return troop;
+                }));
+
+                // Damage enemy towers
+                setEnemyTowers(towers => towers.map(tower => {
+                    const towerPos = TOWER_POSITIONS[tower.id];
+                    const distance = Math.hypot(x - towerPos.x, y - towerPos.y);
+                    if (distance <= spellRadius) {
+                        return { ...tower, hp: Math.max(0, tower.hp - spellDamage) };
+                    }
+                    return tower;
+                }));
+            }
             
             // Cycle card
             const newHand = (() => {
@@ -229,19 +296,19 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         }
     };
 
-    const [{ isOver }, drop] = useDrop(() => ({
+    const [{ isOver, canDrop, draggedCard }, drop] = useDrop(() => ({
         accept: 'card',
         drop: (item: { card: CardData }, monitor) => {
             handleDrop(item.card, monitor);
             setPreviewPosition(null);
         },
-        hover: (item, monitor) => {
+        hover: (item: { card: CardData }, monitor) => {
             const offset = monitor.getClientOffset();
             const battlefieldRect = document.querySelector('.battlefield-drop-zone')?.getBoundingClientRect();
             if (offset && battlefieldRect) {
                 const x = offset.x - battlefieldRect.left;
                 const y = offset.y - battlefieldRect.top;
-                 if (y > battlefieldRect.height / 2) {
+                 if (item.card.type === 'spell' || y > battlefieldRect.height / 2) {
                      setPreviewPosition({ x, y });
                 } else {
                     setPreviewPosition(null);
@@ -250,12 +317,17 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
         },
         collect: (monitor) => ({
             isOver: !!monitor.isOver(),
+            canDrop: !!monitor.canDrop(),
+            draggedCard: monitor.getItem()?.card as CardData | null
         }),
-    }));
+    }), [elixir, gameOver, localHand]);
     
     if (!isClient) {
         return <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}></div>;
     }
+    
+    const showPreview = isOver && canDrop && previewPosition && draggedCard && elixir >= draggedCard.elixir;
+
 
     return (
         <div ref={drop} className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
@@ -285,20 +357,33 @@ const Battlefield = ({ setHand }: BattlefieldProps) => {
                 <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
             ))}
 
-            {/* Troops */}
+            {/* Deployed Items */}
             <div className="absolute inset-0 pointer-events-none">
                 {deployedTroops.map(troop => (
                     <Troop key={troop.id} troopData={troop} />
                 ))}
+                 {deployedBuildings.map(building => (
+                    <div key={building.id} className="absolute flex flex-col items-center" style={{top: `${building.position.y}px`, left: `${building.position.x}px`, transform: `translateX(-50%) translateY(-50%)`}}>
+                       <div className="w-16 h-16 bg-orange-800 border-4 border-orange-950 rounded-md flex items-center justify-center">
+                            <Shield size={32} className="text-white"/>
+                       </div>
+                        <div className="bg-gray-800 w-12 h-2 rounded-sm border border-black mt-1">
+                             <div className="bg-green-500 h-full rounded-sm" style={{width: `${(building.hp / (building.card.stats?.hitpoints || 500)) * 100}%`}}></div>
+                        </div>
+                    </div>
+                ))}
             </div>
 
             {/* Placement Preview */}
-            {isOver && previewPosition && (
-                <div
-                    className="absolute w-12 h-12 bg-white/30 rounded-full pointer-events-none"
+            {showPreview && (
+                 <div
+                    className="absolute bg-white/30 rounded-full pointer-events-none"
                     style={{
-                        top: `${previewPosition.y - 24}px`,
-                        left: `${previewPosition.x - 24}px`,
+                        top: `${previewPosition!.y}px`,
+                        left: `${previewPosition!.x}px`,
+                        width: draggedCard.type === 'spell' ? '150px' : '48px',
+                        height: draggedCard.type === 'spell' ? '150px' : '48px',
+                        transform: 'translate(-50%, -50%)',
                     }}
                 ></div>
             )}
