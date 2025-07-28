@@ -52,9 +52,10 @@ const initialEnemyTowers: TowerData[] = [
 interface BattlefieldProps {
     setHand: React.Dispatch<React.SetStateAction<CardData[]>>;
     setHandleCardPlay: React.Dispatch<React.SetStateAction<(card: CardData) => void>>;
+    setPlayerElixir: React.Dispatch<React.SetStateAction<number>>;
 }
 
-const Arena = ({ setHand, setHandleCardPlay }: BattlefieldProps) => {
+const Arena = ({ setHand, setHandleCardPlay, setPlayerElixir }: BattlefieldProps) => {
     const [playerTowers, setPlayerTowers] = useState<TowerData[]>([]);
     const [enemyTowers, setEnemyTowers] = useState<TowerData[]>([]);
     const [elixir, setElixir] = useState(0);
@@ -83,6 +84,10 @@ const Arena = ({ setHand, setHandleCardPlay }: BattlefieldProps) => {
     useEffect(() => {
         restartGame();
     }, [restartGame]);
+
+    useEffect(() => {
+        setPlayerElixir(elixir);
+    }, [elixir, setPlayerElixir]);
     
     const findClosestTarget = useCallback((troop: DeployedTroop, allTowers: TowerData[], allTroops: DeployedTroop[], allBuildings: DeployedBuilding[]) => {
         const opposingOwner = troop.owner === 'player' ? 'enemy' : 'player';
@@ -277,7 +282,7 @@ const Arena = ({ setHand, setHandleCardPlay }: BattlefieldProps) => {
         })();
         setLocalHand(newHand);
         setHand(newHand);
-    }, [elixir, gameOver, localHand, setHand, playerTowers, enemyTowers, deployedBuildings]);
+    }, [elixir, gameOver, localHand, setHand]);
     
     useEffect(() => {
         setHandleCardPlay(() => handleCardPlay);
@@ -341,13 +346,13 @@ const Arena = ({ setHand, setHandleCardPlay }: BattlefieldProps) => {
 };
 
 
-const Battlefield = ({ setHand, setHandleCardPlay }: { setHand: React.Dispatch<React.SetStateAction<CardData[]>>, setHandleCardPlay: React.Dispatch<React.SetStateAction<(card: CardData) => void>>}) => {
+const Battlefield = ({ setHand, setHandleCardPlay, setPlayerElixir }: { setHand: React.Dispatch<React.SetStateAction<CardData[]>>, setHandleCardPlay: React.Dispatch<React.SetStateAction<(card: CardData) => void>>, setPlayerElixir: React.Dispatch<React.SetStateAction<number>>}) => {
     const [isClient, setIsClient] = useState(false);
     useEffect(() => {
         setIsClient(true);
     }, []);
 
-    return isClient ? <Arena setHand={setHand} setHandleCardPlay={setHandleCardPlay} /> : <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}></div>;
+    return isClient ? <Arena setHand={setHand} setHandleCardPlay={setHandleCardPlay} setPlayerElixir={setPlayerElixir}/> : <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}></div>;
 }
 
 

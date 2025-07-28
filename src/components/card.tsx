@@ -8,6 +8,7 @@ import { Swords, Zap, Shield } from 'lucide-react';
 interface CardProps {
   data: CardData;
   onCardClick: (card: CardData) => void;
+  playerElixir: number;
 }
 
 const rarityColor: Record<CardData['rarity'], string> = {
@@ -17,7 +18,9 @@ const rarityColor: Record<CardData['rarity'], string> = {
     legendary: 'bg-yellow-300 border-yellow-500 text-black'
 }
 
-const Card = ({ data, onCardClick }: CardProps) => {
+const Card = ({ data, onCardClick, playerElixir }: CardProps) => {
+  const canAfford = playerElixir >= data.elixir;
+
   const getIcon = () => {
     switch (data.type) {
       case 'troop': return <Swords size={32} />;
@@ -27,10 +30,16 @@ const Card = ({ data, onCardClick }: CardProps) => {
     }
   }
 
+  const handleClick = () => {
+    if (canAfford) {
+      onCardClick(data);
+    }
+  }
+
   return (
     <div
-      onClick={() => onCardClick(data)}
-      className={`w-20 h-28 rounded-lg p-1.5 flex flex-col items-center justify-between relative cursor-pointer ${rarityColor[data.rarity]} border-2 shadow-md hover:scale-105 transition-transform`}
+      onClick={handleClick}
+      className={`w-20 h-28 rounded-lg p-1.5 flex flex-col items-center justify-between relative ${rarityColor[data.rarity]} border-2 shadow-md transition-all ${canAfford ? 'cursor-pointer hover:scale-105' : 'opacity-50 grayscale'}`}
     >
         <div className="absolute top-1 left-1 bg-blue-600 text-white text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center border-2 border-white z-10">
           {data.elixir}
