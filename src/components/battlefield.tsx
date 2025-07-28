@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { useDrop } from 'react-dnd';
@@ -29,22 +30,34 @@ export interface TowerData {
     owner: 'player' | 'enemy';
 }
 
+const initialPlayerTowers: TowerData[] = [
+    { id: 'p-king', hp: 2400, maxHp: 2400, type: 'king', owner: 'player' },
+    { id: 'p-crown1', hp: 1400, maxHp: 1400, type: 'crown', owner: 'player' },
+    { id: 'p-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'player' },
+];
+
+const initialEnemyTowers: TowerData[] = [
+    { id: 'e-king', hp: 2400, maxHp: 2400, type: 'king', owner: 'enemy' },
+    { id: 'e-crown1', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
+    { id: 'e-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
+];
+
+
 const Battlefield = () => {
-    const [playerTowers, setPlayerTowers] = useState<TowerData[]>([
-        { id: 'p-king', hp: 2400, maxHp: 2400, type: 'king', owner: 'player' },
-        { id: 'p-crown1', hp: 1400, maxHp: 1400, type: 'crown', owner: 'player' },
-        { id: 'p-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'player' },
-    ]);
-    const [enemyTowers, setEnemyTowers] = useState<TowerData[]>([
-        { id: 'e-king', hp: 2400, maxHp: 2400, type: 'king', owner: 'enemy' },
-        { id: 'e-crown1', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
-        { id: 'e-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
-    ]);
-    const [elixir, setElixir] = useState(5);
-    const [enemyElixir, setEnemyElixir] = useState(5);
-    const [hand, setHand] = useState(deck.slice(0, 4));
+    const [playerTowers, setPlayerTowers] = useState<TowerData[]>([]);
+    const [enemyTowers, setEnemyTowers] = useState<TowerData[]>([]);
+    const [elixir, setElixir] = useState(0);
+    const [enemyElixir, setEnemyElixir] = useState(0);
+    const [hand, setHand] = useState<CardData[]>([]);
     const [deployedTroops, setDeployedTroops] = useState<DeployedTroop[]>([]);
     const [gameOver, setGameOver] = useState<'player' | 'enemy' | null>(null);
+    const [isClient, setIsClient] = useState(false);
+
+    // Ensure client-side logic runs only after mounting
+    useEffect(() => {
+        setIsClient(true);
+        restartGame();
+    }, []);
 
     const findClosestTarget = useCallback((troop: DeployedTroop, allTowers: TowerData[]) => {
         const opposingTowers = allTowers.filter(t => t.owner !== troop.owner && t.hp > 0);
@@ -66,18 +79,20 @@ const Battlefield = () => {
 
     // Game Loop
     useEffect(() => {
-        if (gameOver) return;
+        if (gameOver || !isClient) return;
 
         const gameInterval = setInterval(() => {
-            // Update troop positions and attacks
             setDeployedTroops(currentTroops => {
+                const allTowers = [...playerTowers, ...enemyTowers];
                 return currentTroops.map(troop => {
-                    if (!troop.targetId || !TOWER_POSITIONS[troop.targetId]) {
-                         const newTargetId = findClosestTarget(troop, [...playerTowers, ...enemyTowers]);
-                         return {...troop, targetId: newTargetId };
+                    let currentTargetId = troop.targetId;
+                     if (!currentTargetId || !TOWER_POSITIONS[currentTargetId] || allTowers.find(t => t.id === currentTargetId && t.hp <= 0)) {
+                         const newTargetId = findClosestTarget(troop, allTowers);
+                         currentTargetId = newTargetId;
+                         if (!newTargetId) return troop; // No valid targets left
                     }
-
-                    const targetPos = TOWER_POSITIONS[troop.targetId];
+                    
+                    const targetPos = TOWER_POSITIONS[currentTargetId!];
                     const distance = Math.hypot(troop.position.x - targetPos.x, troop.position.y - targetPos.y);
                     const speed = troop.card.stats?.speed === 'fast' ? 8 : troop.card.stats?.speed === 'medium' ? 6 : 4;
 
@@ -85,42 +100,44 @@ const Battlefield = () => {
                         const angle = Math.atan2(targetPos.y - troop.position.y, targetPos.x - troop.position.x);
                         return {
                             ...troop,
+                            targetId: currentTargetId,
                             position: {
                                 x: troop.position.x + Math.cos(angle) * speed,
                                 y: troop.position.y + Math.sin(angle) * speed,
                             }
                         };
                     } else { // Attack target
-                        // Damage logic is handled here
                         const damage = troop.card.stats?.damage || 50;
                         if (troop.owner === 'player') {
-                             setEnemyTowers(towers => towers.map(t => t.id === troop.targetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
+                             setEnemyTowers(towers => towers.map(t => t.id === currentTargetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
                         } else {
-                             setPlayerTowers(towers => towers.map(t => t.id === troop.targetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
+                             setPlayerTowers(towers => towers.map(t => t.id === currentTargetId ? {...t, hp: Math.max(0, t.hp - damage)} : t));
                         }
-                        return troop; // position doesn't change
+                        return {...troop, targetId: currentTargetId};
                     }
-                }).filter(troop => troop.hp > 0); // Placeholder for troop health
+                }).filter(troop => troop.hp > 0);
             });
         }, 500); // Troop update rate
 
         return () => clearInterval(gameInterval);
-    }, [deployedTroops, playerTowers, enemyTowers, findClosestTarget, gameOver]);
+    }, [playerTowers, enemyTowers, findClosestTarget, gameOver, isClient]);
 
      // Check for game over
     useEffect(() => {
-        if (playerTowers.find(t => t.type === 'king' && t.hp <= 0)) {
+         if (!isClient) return;
+        if (playerTowers.some(t => t.type === 'king' && t.hp <= 0)) {
             setGameOver('enemy');
-        } else if (enemyTowers.find(t => t.type === 'king' && t.hp <= 0)) {
+        } else if (enemyTowers.some(t => t.type === 'king' && t.hp <= 0)) {
             setGameOver('player');
         }
-    }, [playerTowers, enemyTowers]);
+    }, [playerTowers, enemyTowers, isClient]);
     
     // Enemy AI Logic
     useEffect(() => {
-        if (gameOver) return;
+        if (gameOver || !isClient) return;
         
         const deployEnemyTroop = () => {
+            if (enemyElixir < 3) return; // Simple check to avoid constant deployment
             const cardToPlay = deck.find(c => c.type === 'troop' && c.elixir <= enemyElixir);
             if (cardToPlay) {
                 setEnemyElixir(prev => prev - cardToPlay.elixir);
@@ -142,11 +159,11 @@ const Battlefield = () => {
         const enemyAIInterval = setInterval(deployEnemyTroop, 4000); // Enemy tries to play a card every 4s
         
         return () => clearInterval(enemyAIInterval);
-    }, [enemyElixir, gameOver]);
+    }, [enemyElixir, gameOver, isClient]);
 
 
     const handleDrop = (card: CardData, monitor: any) => {
-        if (gameOver) return;
+        if (gameOver || !isClient) return;
         if (elixir >= card.elixir) {
             const offset = monitor.getClientOffset();
             const battlefieldRect = document.querySelector('.battlefield-drop-zone')?.getBoundingClientRect();
@@ -176,9 +193,13 @@ const Battlefield = () => {
             setDeployedTroops((prev) => [...prev, newTroop]);
             
             // Cycle card
-            const currentHandIds = hand.map(h => h.id);
-            const newCard = deck.find(c => !currentHandIds.includes(c.id));
-            setHand(prev => [...prev.filter(c => c.id !== card.id), ...(newCard ? [newCard] : [])]);
+            setHand(prevHand => {
+                const currentHandIds = prevHand.map(h => h.id);
+                const availableCards = deck.filter(c => !currentHandIds.includes(c.id));
+                const newCard = availableCards.length > 0 ? availableCards[Math.floor(Math.random() * availableCards.length)] : null;
+                return [...prevHand.filter(c => c.id !== card.id), ...(newCard ? [newCard] : [])];
+            });
+
         } else {
             console.log('Not enough elixir!');
         }
@@ -190,21 +211,19 @@ const Battlefield = () => {
     }));
 
     const restartGame = () => {
-        setPlayerTowers([
-            { id: 'p-king', hp: 2400, maxHp: 2400, type: 'king', owner: 'player' },
-            { id: 'p-crown1', hp: 1400, maxHp: 1400, type: 'crown', owner: 'player' },
-            { id: 'p-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'player' },
-        ]);
-        setEnemyTowers([
-            { id: 'e-king', hp: 2400, maxHp: 2400, type: 'king', owner: 'enemy' },
-            { id: 'e-crown1', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
-            { id: 'e-crown2', hp: 1400, maxHp: 1400, type: 'crown', owner: 'enemy' },
-        ]);
+        setPlayerTowers(JSON.parse(JSON.stringify(initialPlayerTowers)));
+        setEnemyTowers(JSON.parse(JSON.stringify(initialEnemyTowers)));
         setElixir(5);
         setEnemyElixir(5);
-        setHand(deck.slice(0, 4));
+        // Shuffle deck and draw initial hand
+        const shuffled = [...deck].sort(() => 0.5 - Math.random());
+        setHand(shuffled.slice(0, 4));
         setDeployedTroops([]);
         setGameOver(null);
+    }
+    
+    if (!isClient) {
+        return null; // Render nothing on the server
     }
 
     return (
@@ -221,9 +240,9 @@ const Battlefield = () => {
                 )}
 
                 {/* Enemy Side */}
-                <Tower data={enemyTowers[0]} position={TOWER_POSITIONS['e-king']} />
-                <Tower data={enemyTowers[1]} position={TOWER_POSITIONS['e-crown1']} />
-                <Tower data={enemyTowers[2]} position={TOWER_POSITIONS['e-crown2']} />
+                {enemyTowers.map(tower => (
+                    <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
+                ))}
                 
                 {/* River */}
                 <div className="absolute top-1/2 left-0 w-full h-1 bg-blue-500 -translate-y-1/2"></div>
@@ -232,10 +251,9 @@ const Battlefield = () => {
 
 
                 {/* Player Side */}
-                <Tower data={playerTowers[0]} position={TOWER_POSITIONS['p-king']} />
-                <Tower data={playerTowers[1]} position={TOWER_POSITIONS['p-crown1']} />
-                <Tower data={playerTowers[2]} position={TOWER_POSITIONS['p-crown2']} />
-
+                 {playerTowers.map(tower => (
+                    <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
+                ))}
 
                 {/* Drop Zone & Troops */}
                 <div ref={drop} className="absolute inset-0">
