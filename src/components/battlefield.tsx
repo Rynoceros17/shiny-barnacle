@@ -218,7 +218,7 @@ const Arena = () => {
     }));
     
     return (
-        <div className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
+        <div ref={drop} className="w-[400px] h-[700px] bg-green-700 border-4 border-yellow-600 rounded-lg relative overflow-hidden battlefield-drop-zone" style={{width: ARENA_WIDTH, height: ARENA_HEIGHT}}>
             
             {gameOver && (
                 <div className="absolute inset-0 bg-black bg-opacity-70 flex flex-col items-center justify-center z-50">
@@ -245,8 +245,8 @@ const Arena = () => {
                 <Tower key={tower.id} data={tower} position={TOWER_POSITIONS[tower.id]} />
             ))}
 
-            {/* Drop Zone & Troops */}
-            <div ref={drop} className="absolute inset-0">
+            {/* Troops */}
+            <div className="absolute inset-0 pointer-events-none">
                 {deployedTroops.map(troop => (
                     <Troop key={troop.id} troopData={troop} />
                 ))}
