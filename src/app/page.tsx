@@ -12,9 +12,9 @@ export default function Home() {
   const [playerElixir, setPlayerElixir] = useState(0);
 
   return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-gray-800 p-4">
+      <main className="flex min-h-screen flex-col items-center justify-center p-4">
         <div className="text-center mb-4">
-          <h1 className="text-4xl font-bold text-white">Clash Prototype</h1>
+          <h1 className="text-4xl font-bold">Clash Prototype</h1>
           <p className="text-yellow-400">Click a card to deploy troops!</p>
         </div>
         <Battlefield 
