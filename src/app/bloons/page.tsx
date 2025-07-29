@@ -60,11 +60,10 @@ const GridCell = ({ x, y, onDropTower, placedTower, isPath }: { x: number; y: nu
   }), [placedTower, isPath, onDropTower, x, y]);
   
   const getBackgroundColor = () => {
-    if (isPath) return 'transparent';
-    if (isOver && canDrop) return 'bg-green-500/50';
-    if (!isOver && canDrop) return 'bg-gray-400/20';
-    if (isOver && !canDrop) return 'bg-red-500/50';
-    return 'transparent';
+    if (isPath) return 'transparent'; // No background for path cells
+    if (isOver && canDrop) return 'bg-green-500/50'; // Valid drop target
+    if (isOver && !canDrop) return 'bg-red-500/50'; // Invalid drop target
+    return 'bg-gray-400/10'; // Default empty cell
   };
 
   const towerData = placedTower ? towers.find(t => t.id === placedTower.id) : null;
@@ -72,11 +71,11 @@ const GridCell = ({ x, y, onDropTower, placedTower, isPath }: { x: number; y: nu
   return (
     <div
       ref={drop}
-      className={cn('w-full h-full border-gray-600/50 border-r border-b flex items-center justify-center', getBackgroundColor())}
+      className={cn('w-full h-full border-gray-600/20 border-r border-b flex items-center justify-center', getBackgroundColor())}
       style={{ gridColumn: x + 1, gridRow: y + 1 }}
     >
         {towerData && (
-            <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center text-white">
+            <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center text-white pointer-events-none">
                 {towerData.icon}
             </div>
         )}
@@ -94,32 +93,20 @@ export default function BloonsPage() {
 
     // Corrected path coordinates based on the SVG and a 20x15 grid
     const pathCoords = [
-        // Path starts from off-screen left, enters at row 2
         {x: 0, y: 2}, {x: 1, y: 2}, {x: 2, y: 2}, {x: 3, y: 2},
-        // Down
         {x: 3, y: 3}, {x: 3, y: 4},
-        // Right
         {x: 4, y: 4}, {x: 5, y: 4}, {x: 6, y: 4},
-        // Down
         {x: 6, y: 5}, {x: 6, y: 6}, {x: 6, y: 7},
-        // Left
         {x: 5, y: 7}, {x: 4, y: 7},
-        // Down
         {x: 4, y: 8}, {x: 4, y: 9},
-        // Right
-        {x: 5, y: 9}, {x: 6, y: 9}, {x: 7, y: 9}, {x: 8, y: 9}, {x: 9, y: 9}, {x: 10, y: 9},
-        // Up
+        {x: 5, y: 9}, {x: 6, y: 9}, {x: 7, y: 9}, {x: 8, y: 9}, {x: 9, y: 9},
+        {x: 10, y: 9},
         {x: 10, y: 8}, {x: 10, y: 7}, {x: 10, y: 6},
-        // Right
         {x: 11, y: 6}, {x: 12, y: 6}, {x: 13, y: 6},
-        // Down
         {x: 13, y: 7}, {x: 13, y: 8}, {x: 13, y: 9}, {x: 13, y: 10}, {x: 13, y: 11},
-        // Left
         {x: 12, y: 11}, {x: 11, y: 11}, {x: 10, y: 11}, {x: 9, y: 11},
-        // Down
         {x: 9, y: 12}, {x: 9, y: 13},
-        // Right and exit
-        {x: 10, y: 13}, {x: 11, y: 13}, {x: 12, y: 13}, {x: 13, y: 13}, {x: 14, y: 13}, {x: 15, y: 13}, {x: 16, y: 13}, {x: 17, y: 13}, {x: 18, y: 13}, {x: 19, y: 13}, {x: 20, y: 13},
+        {x: 10, y: 13}, {x: 11, y: 13}, {x: 12, y: 13}, {x: 13, y: 13}, {x: 14, y: 13}, {x: 15, y: 13}, {x: 16, y: 13}, {x: 17, y: 13}, {x: 18, y: 13}, {x: 19, y: 13},
   ];
 
   const pathSet = new Set(pathCoords.map(p => `${p.x},${p.y}`));
@@ -228,4 +215,3 @@ export default function BloonsPage() {
     </DndProvider>
   );
 }
- 
