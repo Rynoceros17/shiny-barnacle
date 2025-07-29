@@ -61,8 +61,7 @@ const GridCell = ({ x, y, onDropTower, placedTower, isPath }: { x: number; y: nu
   
   const getBackgroundColor = () => {
     if (isPath) return 'transparent'; // No background for path cells
-    if (isOver && canDrop) return 'bg-green-500/50'; // Valid drop target
-    if (isOver && !canDrop) return 'bg-red-500/50'; // Invalid drop target
+    if (isOver) return 'bg-red-500/50'; // Highlight drop target
     return 'bg-gray-400/10'; // Default empty cell
   };
 
