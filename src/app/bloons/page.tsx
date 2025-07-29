@@ -57,7 +57,7 @@ const GridCell = ({ x, y, onDropTower, placedTower, isPath }: { x: number; y: nu
       isOver: !!monitor.isOver(),
       canDrop: !!monitor.canDrop(),
     }),
-  }), [placedTower, isPath]);
+  }), [placedTower, isPath, onDropTower, x, y]);
   
   const getBackgroundColor = () => {
     if (isPath) return 'transparent';
@@ -92,27 +92,46 @@ export default function BloonsPage() {
   const [gameStarted, setGameStarted] = useState(false);
   const [placedTowers, setPlacedTowers] = useState<{ [key: string]: { id: string, x: number, y: number} }>({});
 
-  const pathCoords = [
-      {x: -1, y: 2}, {x: 0, y: 2}, {x: 1, y: 2}, {x: 2, y: 2},
-      {x: 2, y: 3}, {x: 2, y: 4}, {x: 3, y: 4}, {x: 4, y: 4}, {x: 5, y: 4},
-      {x: 5, y: 5}, {x: 5, y: 6}, {x: 5, y: 7}, {x: 4, y: 7}, {x: 3, y: 7}, {x: 3, y: 8}, {x: 3, y: 9},
-      {x: 4, y: 9}, {x: 5, y: 9}, {x: 6, y: 9}, {x: 7, y: 9}, {x: 8, y: 9},
-      {x: 8, y: 8}, {x: 8, y: 7}, {x: 8, y: 6}, {x: 8, y: 5}, {x: 9, y: 5}, {x: 10, y: 5}, {x: 11, y: 5},
-      {x: 11, y: 4}, {x: 11, y: 3}, {x: 12, y: 3}, {x: 13, y: 3}, {x: 14, y: 3}, {x: 15, y: 3},
-      {x: 15, y: 4}, {x: 15, y: 5}, {x: 15, y: 6}, {x: 15, y: 7}, {x: 15, y: 8}, {x: 15, y: 9}, {x: 15, y: 10}, {x: 15, y: 11},
-      {x: 14, y: 11}, {x: 13, y: 11}, {x: 12, y: 11}, {x: 11, y: 11}, {x: 10, y: 11},
-      {x: 10, y: 12}, {x: 10, y: 13}, {x: 10, y: 14}, {x: 10, y: 15}, {x: 10, y: 16}, {x: 10, y: 17}, // this is not right
+    // Corrected path coordinates based on the SVG and a 20x15 grid
+    const pathCoords = [
+        // Path starts from off-screen left, enters at row 2
+        {x: 0, y: 2}, {x: 1, y: 2}, {x: 2, y: 2}, {x: 3, y: 2},
+        // Down
+        {x: 3, y: 3}, {x: 3, y: 4},
+        // Right
+        {x: 4, y: 4}, {x: 5, y: 4}, {x: 6, y: 4},
+        // Down
+        {x: 6, y: 5}, {x: 6, y: 6}, {x: 6, y: 7},
+        // Left
+        {x: 5, y: 7}, {x: 4, y: 7},
+        // Down
+        {x: 4, y: 8}, {x: 4, y: 9},
+        // Right
+        {x: 5, y: 9}, {x: 6, y: 9}, {x: 7, y: 9}, {x: 8, y: 9}, {x: 9, y: 9}, {x: 10, y: 9},
+        // Up
+        {x: 10, y: 8}, {x: 10, y: 7}, {x: 10, y: 6},
+        // Right
+        {x: 11, y: 6}, {x: 12, y: 6}, {x: 13, y: 6},
+        // Down
+        {x: 13, y: 7}, {x: 13, y: 8}, {x: 13, y: 9}, {x: 13, y: 10}, {x: 13, y: 11},
+        // Left
+        {x: 12, y: 11}, {x: 11, y: 11}, {x: 10, y: 11}, {x: 9, y: 11},
+        // Down
+        {x: 9, y: 12}, {x: 9, y: 13},
+        // Right and exit
+        {x: 10, y: 13}, {x: 11, y: 13}, {x: 12, y: 13}, {x: 13, y: 13}, {x: 14, y: 13}, {x: 15, y: 13}, {x: 16, y: 13}, {x: 17, y: 13}, {x: 18, y: 13}, {x: 19, y: 13}, {x: 20, y: 13},
   ];
 
   const pathSet = new Set(pathCoords.map(p => `${p.x},${p.y}`));
 
 
   const handleDropTower = (tower: { id: string, cost: number }, x: number, y: number) => {
-    if (cash >= tower.cost) {
+    const key = `${x},${y}`;
+    if (cash >= tower.cost && !placedTowers[key] && !pathSet.has(key)) {
       setCash(prev => prev - tower.cost);
-      setPlacedTowers(prev => ({ ...prev, [`${x},${y}`]: { id: tower.id, x, y } }));
+      setPlacedTowers(prev => ({ ...prev, [key]: { id: tower.id, x, y } }));
     } else {
-        console.log("Not enough cash!");
+        console.log("Cannot place tower here. Not enough cash, location is occupied or it's on the path.");
     }
   };
 
@@ -129,16 +148,18 @@ export default function BloonsPage() {
           {/* Game Arena */}
           <div className="flex-grow bg-green-500 rounded-lg relative aspect-video overflow-hidden border-4 border-yellow-700">
             {/* SVG Path for Bloons */}
-            <svg width="100%" height="100%" viewBox="0 0 800 600" className="absolute top-0 left-0 pointer-events-none">
+             <svg width="100%" height="100%" viewBox="0 0 800 600" className="absolute top-0 left-0 pointer-events-none">
                 <path
-                d="M -50 100 Q 100 100 150 200 T 300 300 Q 400 350 500 300 T 650 200 Q 750 150 850 150"
+                d="M -20 100 L 140 100 C 160 100, 180 120, 180 140 L 180 180 C 180 200, 200 220, 220 220 L 300 220 C 320 220, 340 240, 340 260 L 340 340 C 340 360, 320 380, 300 380 L 220 380 C 200 380, 180 400, 180 420 L 180 460 C 180 480, 200 500, 220 500 L 460 500 C 480 500, 500 480, 500 460 L 500 340 C 500 320, 520 300, 540 300 L 620 300 C 640 300, 660 320, 660 340 L 660 500 C 660 520, 640 540, 620 540 L 420 540 C 400 540, 380 560, 380 580 L 380 620 C 380 640, 400 660, 420 660 L 820 660"
+                transform="scale(1.0, 0.9) translate(0, -50)"
                 fill="none"
                 stroke="#a0522d"
                 strokeWidth="35"
                 strokeLinecap="round"
                 />
-                <path
-                d="M -50 100 Q 100 100 150 200 T 300 300 Q 400 350 500 300 T 650 200 Q 750 150 850 150"
+                 <path
+                d="M -20 100 L 140 100 C 160 100, 180 120, 180 140 L 180 180 C 180 200, 200 220, 220 220 L 300 220 C 320 220, 340 240, 340 260 L 340 340 C 340 360, 320 380, 300 380 L 220 380 C 200 380, 180 400, 180 420 L 180 460 C 180 480, 200 500, 220 500 L 460 500 C 480 500, 500 480, 500 460 L 500 340 C 500 320, 520 300, 540 300 L 620 300 C 640 300, 660 320, 660 340 L 660 500 C 660 520, 640 540, 620 540 L 420 540 C 400 540, 380 560, 380 580 L 380 620 C 380 640, 400 660, 420 660 L 820 660"
+                transform="scale(1.0, 0.9) translate(0, -50)"
                 fill="none"
                 stroke="#c27a4a"
                 strokeWidth="25"
@@ -207,4 +228,4 @@ export default function BloonsPage() {
     </DndProvider>
   );
 }
-
+ 
