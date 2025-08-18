@@ -1,370 +1,58 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import {
-  MousePointer, Pencil, Eraser, Circle, RectangleHorizontal,
-  Minus
-} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-type Tool = 
-  | 'pan' | 'marker' 
-  | 'line' | 'rectangle' | 'ellipse' | 'eraser';
+export default function HomePage() {
+  const router = useRouter();
+  const [canvasId, setCanvasId] = useState('');
 
-type ShapeFill = 'stroke' | 'fill';
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-interface Stroke {
-  id: number;
-  points: Point[];
-  tool: Tool;
-  color: string;
-  size: number;
-  shapeFill?: ShapeFill;
-}
-
-const TOOL_CURSORS: Record<Tool, string> = {
-  pan: 'grab',
-  marker: 'crosshair',
-  line: 'crosshair',
-  rectangle: 'crosshair',
-  ellipse: 'crosshair',
-  eraser: 'crosshair',
-};
-
-const PRESET_COLORS = ['#000000', '#EF4444', '#3B82F6', '#22C55E', '#EAB308', '#FFFFFF'];
-const PRESET_SIZES = [
-    { label: 'S', value: 4 },
-    { label: 'M', value: 12 },
-    { label: 'L', value: 24 },
-    { label: 'XL', value: 48 },
-];
-
-
-export default function InfiniteCanvasPage() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-
-  // State for drawing
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
-  const [currentPoints, setCurrentPoints] = useState<Point[]>([]);
-  const nextStrokeId = useRef(0);
-
-  // State for panning and zooming
-  const [viewOffset, setViewOffset] = useState<Point>({ x: 0, y: 0 });
-  const [isPanning, setIsPanning] = useState(false);
-  const panStartRef = useRef<Point>({ x: 0, y: 0 });
-
-  // State for tools
-  const [tool, setTool] = useState<Tool>('marker');
-  const [color, setColor] = useState('#000000');
-  const [size, setSize] = useState(5);
-  const [shapeFill, setShapeFill] = useState<ShapeFill>('stroke');
-
-  const getCanvasContext = (canvas: HTMLCanvasElement | null) => {
-    return canvas?.getContext('2d');
-  };
-  
-  const applyStrokeStyle = (ctx: CanvasRenderingContext2D, stroke: Partial<Stroke>) => {
-    const currentTool = stroke.tool || tool;
-    const currentSize = stroke.size || size;
-    const currentColor = stroke.color || color;
-
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = currentColor;
-    ctx.fillStyle = currentColor;
-    ctx.lineWidth = currentSize;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    switch (currentTool) {
-      case 'marker':
-        ctx.globalAlpha = 0.7;
-        ctx.lineCap = 'square';
-        ctx.lineJoin = 'miter';
-        break;
-      case 'eraser':
-        ctx.globalCompositeOperation = 'destination-out';
-        break;
-    }
-  };
-  
-  const drawStroke = (ctx: CanvasRenderingContext2D, stroke: Stroke) => {
-    if (!stroke.points || stroke.points.length === 0) return;
-
-    applyStrokeStyle(ctx, stroke);
-    ctx.beginPath();
-    
-    const { tool: strokeTool, points } = stroke;
-
-    if (strokeTool === 'line') {
-      ctx.moveTo(points[0].x, points[0].y);
-      ctx.lineTo(points[1].x, points[1].y);
-      ctx.stroke();
-    } else if (strokeTool === 'rectangle' || strokeTool === 'ellipse') {
-      const start = points[0];
-      const end = points[1];
-      const width = end.x - start.x;
-      const height = end.y - start.y;
-      
-      if (strokeTool === 'rectangle') {
-        if (stroke.shapeFill === 'fill') ctx.fillRect(start.x, start.y, width, height);
-        else ctx.strokeRect(start.x, start.y, width, height);
-      } else { // Ellipse
-        ctx.beginPath();
-        ctx.ellipse(start.x + width / 2, start.y + height / 2, Math.abs(width / 2), Math.abs(height / 2), 0, 0, 2 * Math.PI);
-        if (stroke.shapeFill === 'fill') ctx.fill();
-        else ctx.stroke();
-      }
-    }
-    else { // Default path drawing for marker, eraser
-      ctx.moveTo(points[0].x, points[0].y);
-      points.forEach(point => ctx.lineTo(point.x, point.y));
-      ctx.stroke();
-    }
-  };
-  
-  const redrawCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
-    const ctx = getCanvasContext(canvas);
-    if (!ctx || !canvas) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    const canvasWidth = rect.width;
-    const canvasHeight = rect.height;
-
-    if (canvas.width !== Math.floor(canvasWidth * dpr) || canvas.height !== Math.floor(canvasHeight * dpr)) {
-      canvas.width = Math.floor(canvasWidth * dpr);
-      canvas.height = Math.floor(canvasHeight * dpr);
-      ctx.scale(dpr, dpr);
-    }
-    
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height); // Use scaled width/height
-    
-    ctx.save();
-    ctx.translate(viewOffset.x, viewOffset.y);
-    
-    strokes.forEach(stroke => drawStroke(ctx, stroke));
-    
-    ctx.restore();
-  }, [strokes, viewOffset]);
-
-  useEffect(() => {
-    redrawCanvas();
-  }, [redrawCanvas]);
-
-  const clearPreviewCanvas = () => {
-    const previewCanvas = previewCanvasRef.current;
-    const previewCtx = getCanvasContext(previewCanvas);
-    if (previewCtx && previewCanvas) {
-      previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
-    }
+  const createNewCanvas = () => {
+    const newId = Math.random().toString(36).substring(2, 11);
+    router.push(`/whiteboard/${newId}`);
   };
 
-  const drawPreview = () => {
-    const previewCanvas = previewCanvasRef.current;
-    const previewCtx = getCanvasContext(previewCanvas);
-    if (!previewCtx || !previewCanvas || currentPoints.length < 2) return;
-    
-    clearPreviewCanvas();
-
-    const currentStroke: Stroke = {
-      id: -1,
-      points: currentPoints,
-      tool, color, size, shapeFill
-    };
-
-    previewCtx.save();
-    previewCtx.translate(viewOffset.x, viewOffset.y);
-    drawStroke(previewCtx, currentStroke);
-    previewCtx.restore();
-  };
-
-  useEffect(() => {
-    const handleResize = () => {
-      const previewCanvas = previewCanvasRef.current;
-      if (previewCanvas) {
-        const dpr = window.devicePixelRatio || 1;
-        const rect = previewCanvas.getBoundingClientRect();
-        previewCanvas.width = Math.floor(rect.width * dpr);
-        previewCanvas.height = Math.floor(rect.height * dpr);
-        const ctx = getCanvasContext(previewCanvas);
-        ctx?.scale(dpr, dpr);
-      }
-      redrawCanvas();
+  const joinCanvas = () => {
+    if (canvasId.trim()) {
+      router.push(`/whiteboard/${canvasId.trim()}`);
     }
-    window.addEventListener('resize', handleResize);
-    handleResize(); // Initial size setup
-    return () => window.removeEventListener('resize', handleResize);
-  }, [redrawCanvas]);
-
-  const getCanvasPoint = (clientX: number, clientY: number): Point => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    return {
-      x: (clientX - rect.left - viewOffset.x / dpr),
-      y: (clientY - rect.top - viewOffset.y / dpr),
-    };
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (tool === 'pan') {
-      setIsPanning(true);
-      panStartRef.current = { x: e.clientX - viewOffset.x, y: e.clientY - viewOffset.y };
-      return;
-    }
-
-    setIsDrawing(true);
-    const point = getCanvasPoint(e.clientX, e.clientY);
-    setCurrentPoints([point]);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (isPanning) {
-      const newX = e.clientX - panStartRef.current.x;
-      const newY = e.clientY - panStartRef.current.y;
-      setViewOffset({ x: newX, y: newY });
-      redrawCanvas(); // Redraw main canvas while panning
-      return;
-    }
-    
-    if (!isDrawing) return;
-
-    const point = getCanvasPoint(e.clientX, e.clientY);
-
-    if (['line', 'rectangle', 'ellipse'].includes(tool)) {
-      setCurrentPoints(prev => [prev[0], point]);
-      drawPreview();
-    } else {
-      setCurrentPoints(prev => [...prev, point]);
-    }
-  };
-
-  const handlePointerUp = () => {
-    if (isPanning) {
-      setIsPanning(false);
-      return;
-    }
-
-    if (!isDrawing || currentPoints.length === 0) return;
-    
-    clearPreviewCanvas();
-
-    if (['line', 'rectangle', 'ellipse'].includes(tool) && currentPoints.length < 2) {
-      setIsDrawing(false);
-      setCurrentPoints([]);
-      return;
-    }
-    
-    const newStroke: Stroke = {
-      id: nextStrokeId.current++,
-      points: currentPoints,
-      tool,
-      color,
-      size,
-      shapeFill,
-    };
-
-    setStrokes(prevStrokes => [...prevStrokes, newStroke]);
-    
-    setIsDrawing(false);
-    setCurrentPoints([]);
-    
-    redrawCanvas(); // Redraw everything to finalize stroke
   };
 
   return (
-    <>
-      <div className="toolbar">
-        <div className="tool-group">
-          <button title="Pan (P)" className={`tool-btn ${tool === 'pan' ? 'active' : ''}`} onClick={() => setTool('pan')}><MousePointer size={20} /></button>
-        </div>
-        <div className="tool-group">
-          <button title="Marker (M)" className={`tool-btn ${tool === 'marker' ? 'active' : ''}`} onClick={() => setTool('marker')}><Pencil size={20} /></button>
-          <button title="Eraser (E)" className={`tool-btn ${tool === 'eraser' ? 'active' : ''}`} onClick={() => setTool('eraser')}><Eraser size={20} /></button>
-        </div>
-        <div className="tool-group">
-          <button title="Line (L)" className={`tool-btn ${tool === 'line' ? 'active' : ''}`} onClick={() => setTool('line')}><Minus size={20} /></button>
-          <button title="Rectangle (R)" className={`tool-btn ${tool === 'rectangle' ? 'active' : ''}`} onClick={() => setTool('rectangle')}><RectangleHorizontal size={20} /></button>
-          <button title="Ellipse (O)" className={`tool-btn ${tool === 'ellipse' ? 'active' : ''}`} onClick={() => setTool('ellipse')}><Circle size={20} /></button>
-        </div>
-      </div>
-      
-      <div className="tool-options">
-         <div className="controls">
-          <label>Color</label>
-          <div className="preset-group">
-            {PRESET_COLORS.map(c => (
-              <button 
-                key={c}
-                className={`color-btn ${color === c ? 'active' : ''}`}
-                style={{ backgroundColor: c }}
-                onClick={() => setColor(c)}
-                title={c}
-              />
-            ))}
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex items-center justify-center p-4">
+      <Card className="w-full max-w-md bg-[var(--panel)] border-[var(--border-color)]">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold text-white">Infinite Canvas</CardTitle>
+          <CardDescription className="text-[var(--muted)]">
+            Create a new canvas to start drawing or join an existing one to collaborate with others in real-time.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Button onClick={createNewCanvas} className="w-full bg-[var(--accent)] hover:bg-blue-500 text-white font-bold">
+            Create a New Canvas
+          </Button>
+          <div className="flex items-center space-x-2">
+            <hr className="flex-grow border-t border-[var(--border-color)]" />
+            <span className="text-[var(--muted)] text-sm">OR</span>
+            <hr className="flex-grow border-t border-[var(--border-color)]" />
           </div>
-        </div>
-        <div className="controls">
-          <label>Size</label>
-          <div className="preset-group">
-            {PRESET_SIZES.map(s => (
-                <button 
-                  key={s.label}
-                  className={`size-btn ${size === s.value ? 'active' : ''}`}
-                  onClick={() => setSize(s.value)}
-                >
-                  {s.label}
-                </button>
-            ))}
+          <div className="space-y-2">
+            <Input
+              type="text"
+              value={canvasId}
+              onChange={(e) => setCanvasId(e.target.value)}
+              placeholder="Enter Canvas ID to join..."
+              className="bg-white/5 border-[var(--border-color)] text-white placeholder:text-[var(--muted)]"
+            />
+            <Button onClick={joinCanvas} variant="outline" className="w-full text-white border-[var(--border-color)] hover:bg-white/10">
+              Join Canvas
+            </Button>
           </div>
-        </div>
-        {(tool === 'rectangle' || tool === 'ellipse') && (
-            <div className="controls">
-                <label>Fill</label>
-                <div className="toggle-group">
-                    <button className={`tool-btn ${shapeFill === 'stroke' ? 'active' : ''}`} onClick={() => setShapeFill('stroke')}>Stroke</button>
-                    <button className={`tool-btn ${shapeFill === 'fill' ? 'active' : ''}`} onClick={() => setShapeFill('fill')}>Fill</button>
-                </div>
-            </div>
-        )}
-         <button 
-          className="btn-clear"
-          onClick={() => {
-            setStrokes([]);
-            redrawCanvas();
-          }}
-        >
-          Clear All
-        </button>
-      </div>
-
-      <div 
-        className="canvas-container" 
-        style={{ cursor: isPanning ? 'grabbing' : TOOL_CURSORS[tool] }}
-      >
-        <canvas
-          ref={canvasRef}
-          style={{ display: 'block', width: '100%', height: '100%', position: 'absolute', zIndex: 0 }}
-        />
-        <canvas
-          ref={previewCanvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
-          style={{ display: 'block', width: '100%', height: '100%', position: 'absolute', zIndex: 1, touchAction: 'none' }}
-        />
-      </div>
-    </>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

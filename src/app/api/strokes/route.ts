@@ -3,30 +3,33 @@ import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
 
-// The path to our "database", a simple JSON file.
-const dataFilePath = path.join(process.cwd(), 'strokes.json');
+// The path to our "database" folder.
+const dataDir = path.join(process.cwd(), 'data');
 
-// Helper function to read strokes from the file.
-async function getStrokes() {
+async function getStrokes(canvasId: string) {
+  const filePath = path.join(dataDir, `${canvasId}.json`);
   try {
-    const data = await fs.readFile(dataFilePath, 'utf-8');
+    await fs.mkdir(dataDir, { recursive: true }); // Ensure directory exists
+    const data = await fs.readFile(filePath, 'utf-8');
     return JSON.parse(data);
   } catch (error) {
-    // If the file doesn't exist, start with an empty array.
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
+      return []; // If file doesn't exist, start with an empty array.
     }
     throw error;
   }
 }
 
-/**
- * GET /api/strokes
- * Retrieves the current list of all strokes from the shared file.
- */
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const canvasId = searchParams.get('id');
+
+  if (!canvasId) {
+    return NextResponse.json({ message: 'Canvas ID is required' }, { status: 400 });
+  }
+
   try {
-    const strokes = await getStrokes();
+    const strokes = await getStrokes(canvasId);
     return NextResponse.json(strokes);
   } catch (error) {
     console.error('Failed to read strokes:', error);
@@ -34,22 +37,28 @@ export async function GET() {
   }
 }
 
-/**
- * POST /api/strokes
- * Adds a new stroke to the shared file.
- */
 export async function POST(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const canvasId = searchParams.get('id');
+
+  if (!canvasId) {
+    return NextResponse.json({ message: 'Canvas ID is required' }, { status: 400 });
+  }
+
   try {
     const newStroke = await request.json();
+    const strokes = await getStrokes(canvasId);
     
-    // For this simple implementation, we'll just append.
-    // A more robust solution might handle conflicts or ordering.
-    const strokes = await getStrokes();
-    strokes.push(newStroke);
+    // Simple conflict resolution: if a stroke with the same ID exists, ignore the new one.
+    // A more robust solution would be needed for a production app.
+    if (!strokes.some((s: any) => s.id === newStroke.id)) {
+        strokes.push(newStroke);
+    }
+
+    const filePath = path.join(dataDir, `${canvasId}.json`);
+    await fs.writeFile(filePath, JSON.stringify(strokes, null, 2), 'utf-8');
     
-    await fs.writeFile(dataFilePath, JSON.stringify(strokes, null, 2), 'utf-8');
-    
-    return NextResponse.json({ success: true, stroke: newStroke });
+    return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Failed to save stroke:', error);
     return NextResponse.json({ message: 'Error saving stroke' }, { status: 500 });
