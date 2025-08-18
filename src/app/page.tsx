@@ -44,18 +44,6 @@ export default function DrawingChallengePage() {
   const roundStartTimeRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
 
-
-  const clearCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
-    const ctx = ctxRef.current;
-    if (!canvas || !ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "#101224";
-    ctx.fillRect(0, 0, rect.width, rect.height);
-    if(timerFillRef.current) timerFillRef.current.style.width = "0%";
-  }, []);
-
   const applyStrokeStyle = useCallback(() => {
     const ctx = ctxRef.current;
     if (!ctx) return;
@@ -68,6 +56,18 @@ export default function DrawingChallengePage() {
     }
     ctx.lineWidth = size;
   }, [tool, color, size]);
+
+  const clearCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = ctxRef.current;
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#101224";
+    ctx.fillRect(0, 0, rect.width, rect.height);
+    if(timerFillRef.current) timerFillRef.current.style.width = "0%";
+    applyStrokeStyle();
+  }, [applyStrokeStyle]);
 
   const resizeCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -83,8 +83,7 @@ export default function DrawingChallengePage() {
         ctxRef.current.lineJoin = "round";
     }
     clearCanvas();
-    applyStrokeStyle();
-  }, [clearCanvas, applyStrokeStyle]);
+  }, [clearCanvas]);
 
 
   const endRound = useCallback(() => {
@@ -100,7 +99,6 @@ export default function DrawingChallengePage() {
     }
     
     const nextRound = currentRound + 1;
-    setCurrentRound(nextRound);
 
     if (nextRound < ROUNDS.length) {
       clearCanvas();
@@ -112,10 +110,14 @@ export default function DrawingChallengePage() {
       setOverlayDesc("Save your images or start a new topic.");
       setShowOverlay(true);
     }
+    setCurrentRound(nextRound);
   }, [currentRound, clearCanvas]);
 
   const updateTimer = useCallback(() => {
-    if (!isRunning || isPaused) return;
+    if (!isRunning || isPaused) {
+      if(rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+      return;
+    };
 
     const round = ROUNDS[currentRound];
     const elapsed = (performance.now() - roundStartTimeRef.current) / 1000;
@@ -129,9 +131,9 @@ export default function DrawingChallengePage() {
     
     if (newRemaining <= 0) {
       endRound();
-      return;
+    } else {
+      rafIdRef.current = requestAnimationFrame(updateTimer);
     }
-    rafIdRef.current = requestAnimationFrame(updateTimer);
   }, [isRunning, isPaused, currentRound, endRound]);
 
 
@@ -139,6 +141,7 @@ export default function DrawingChallengePage() {
     setIsRunning(true);
     setIsPaused(false);
     setShowOverlay(false);
+    setRemainingTime(ROUNDS[currentRound].seconds);
     roundStartTimeRef.current = performance.now();
     rafIdRef.current = requestAnimationFrame(updateTimer);
   };
@@ -191,13 +194,6 @@ export default function DrawingChallengePage() {
     applyStrokeStyle();
   }, [tool, color, size, applyStrokeStyle]);
 
-  useEffect(() => {
-      rafIdRef.current = requestAnimationFrame(updateTimer);
-      return () => {
-        if(rafIdRef.current) cancelAnimationFrame(rafIdRef.current)
-      };
-  }, [updateTimer]);
-
   const getPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current!.getBoundingClientRect();
     const x = (e.clientX - rect.left);
@@ -206,11 +202,12 @@ export default function DrawingChallengePage() {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isRunning || isPaused) return;
+    if (!isRunning && currentRound < ROUNDS.length) return;
     setIsDrawing(true);
     const { x, y } = getPos(e);
     ctxRef.current!.beginPath();
     ctxRef.current!.moveTo(x, y);
+    applyStrokeStyle();
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   
@@ -236,7 +233,6 @@ export default function DrawingChallengePage() {
       if(isPaused) {
         resumeRound();
       } else {
-        setRemainingTime(ROUNDS[currentRound].seconds);
         startRound();
       }
     }
@@ -267,6 +263,7 @@ export default function DrawingChallengePage() {
     if (currentRound >= ROUNDS.length) return "Restart";
     if (isRunning) return `${formatTime(remainingTime)} • Pause`;
     if (isPaused) return "Resume";
+    if (snapshots.length > 0 && currentRound < ROUNDS.length) return "Start Next Round";
     return "Start";
   }
 
@@ -287,7 +284,7 @@ export default function DrawingChallengePage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isRunning, isPaused, currentRound, clearCanvas]);
+  }, [isRunning, isPaused, currentRound, clearCanvas, handleStartPauseResume]);
 
 
   return (
