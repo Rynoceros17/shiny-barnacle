@@ -3,11 +3,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   MousePointer, Pencil, Eraser, Circle, RectangleHorizontal,
-  Minus, SprayCan, Brush, Pen, Palette, Orbit
+  Minus
 } from 'lucide-react';
 
 type Tool = 
-  | 'pan' | 'pencil' | 'marker' | 'airbrush' | 'calligraphy'
+  | 'pan' | 'marker' 
   | 'line' | 'rectangle' | 'ellipse' | 'eraser';
 
 type ShapeFill = 'stroke' | 'fill';
@@ -28,15 +28,21 @@ interface Stroke {
 
 const TOOL_CURSORS: Record<Tool, string> = {
   pan: 'grab',
-  pencil: 'crosshair',
   marker: 'crosshair',
-  airbrush: 'crosshair',
-  calligraphy: 'crosshair',
   line: 'crosshair',
   rectangle: 'crosshair',
   ellipse: 'crosshair',
-  eraser: 'crosshair', // We can use a custom cursor for the eraser later
+  eraser: 'crosshair',
 };
+
+const PRESET_COLORS = ['#000000', '#EF4444', '#3B82F6', '#22C55E', '#EAB308', '#FFFFFF'];
+const PRESET_SIZES = [
+    { label: 'S', value: 4 },
+    { label: 'M', value: 12 },
+    { label: 'L', value: 24 },
+    { label: 'XL', value: 48 },
+];
+
 
 export default function InfiniteCanvasPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,7 +60,7 @@ export default function InfiniteCanvasPage() {
   const panStartRef = useRef<Point>({ x: 0, y: 0 });
 
   // State for tools
-  const [tool, setTool] = useState<Tool>('pencil');
+  const [tool, setTool] = useState<Tool>('marker');
   const [color, setColor] = useState('#000000');
   const [size, setSize] = useState(5);
   const [shapeFill, setShapeFill] = useState<ShapeFill>('stroke');
@@ -67,7 +73,6 @@ export default function InfiniteCanvasPage() {
     const currentTool = stroke.tool || tool;
     const currentSize = stroke.size || size;
     const currentColor = stroke.color || color;
-    const currentShapeFill = stroke.shapeFill || shapeFill;
 
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -78,15 +83,10 @@ export default function InfiniteCanvasPage() {
     ctx.lineJoin = 'round';
 
     switch (currentTool) {
-      case 'pencil':
-        break;
       case 'marker':
         ctx.globalAlpha = 0.7;
         ctx.lineCap = 'square';
         ctx.lineJoin = 'miter';
-        break;
-      case 'calligraphy':
-        ctx.lineWidth = currentSize / 4;
         break;
       case 'eraser':
         ctx.globalCompositeOperation = 'destination-out';
@@ -102,16 +102,7 @@ export default function InfiniteCanvasPage() {
     
     const { tool: strokeTool, points } = stroke;
 
-    if (strokeTool === 'airbrush') {
-      points.forEach(p => {
-        for (let i = 0; i < 20; i++) {
-          const angle = Math.random() * 2 * Math.PI;
-          const radius = Math.random() * stroke.size;
-          ctx.globalAlpha = Math.random() * 0.1;
-          ctx.fillRect(p.x + Math.cos(angle) * radius, p.y + Math.sin(angle) * radius, 1, 1);
-        }
-      });
-    } else if (strokeTool === 'line') {
+    if (strokeTool === 'line') {
       ctx.moveTo(points[0].x, points[0].y);
       ctx.lineTo(points[1].x, points[1].y);
       ctx.stroke();
@@ -125,29 +116,13 @@ export default function InfiniteCanvasPage() {
         if (stroke.shapeFill === 'fill') ctx.fillRect(start.x, start.y, width, height);
         else ctx.strokeRect(start.x, start.y, width, height);
       } else { // Ellipse
+        ctx.beginPath();
         ctx.ellipse(start.x + width / 2, start.y + height / 2, Math.abs(width / 2), Math.abs(height / 2), 0, 0, 2 * Math.PI);
         if (stroke.shapeFill === 'fill') ctx.fill();
         else ctx.stroke();
       }
-    } else if (strokeTool === 'calligraphy') {
-      // A bit more complex for variable width
-      for (let i = 1; i < points.length; i++) {
-        const p1 = points[i-1];
-        const p2 = points[i];
-        const distance = Math.sqrt((p2.x - p1.x)**2 + (p2.y - p1.y)**2);
-        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-
-        for (let j = 0; j < distance; j += 1) {
-            const x = p1.x + Math.cos(angle) * j;
-            const y = p1.y + Math.sin(angle) * j;
-            const dynamicWidth = (Math.sin(angle * 2 + Math.PI/2) * 0.5 + 0.5) * stroke.size + stroke.size / 4;
-            ctx.beginPath();
-            ctx.arc(x, y, dynamicWidth/2, 0, 2 * Math.PI);
-            ctx.fill();
-        }
-      }
     }
-    else { // Default path drawing for pencil, marker, eraser
+    else { // Default path drawing for marker, eraser
       ctx.moveTo(points[0].x, points[0].y);
       points.forEach(point => ctx.lineTo(point.x, point.y));
       ctx.stroke();
@@ -171,7 +146,7 @@ export default function InfiniteCanvasPage() {
     }
     
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+    ctx.fillRect(0, 0, canvas.width, canvas.height); // Use scaled width/height
     
     ctx.save();
     ctx.translate(viewOffset.x, viewOffset.y);
@@ -234,10 +209,10 @@ export default function InfiniteCanvasPage() {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    // No DPR scaling here, as we draw in world coordinates
+    const dpr = window.devicePixelRatio || 1;
     return {
-      x: clientX - rect.left - viewOffset.x,
-      y: clientY - rect.top - viewOffset.y,
+      x: (clientX - rect.left - viewOffset.x / dpr),
+      y: (clientY - rect.top - viewOffset.y / dpr),
     };
   };
 
@@ -258,6 +233,7 @@ export default function InfiniteCanvasPage() {
       const newX = e.clientX - panStartRef.current.x;
       const newY = e.clientY - panStartRef.current.y;
       setViewOffset({ x: newX, y: newY });
+      redrawCanvas(); // Redraw main canvas while panning
       return;
     }
     
@@ -270,24 +246,19 @@ export default function InfiniteCanvasPage() {
       drawPreview();
     } else {
       setCurrentPoints(prev => [...prev, point]);
-      const currentStroke = { id: -1, points: [...currentPoints, point], tool, color, size };
-      const mainCtx = getCanvasContext(canvasRef.current);
-      if(mainCtx) {
-        mainCtx.save();
-        mainCtx.translate(viewOffset.x, viewOffset.y);
-        drawStroke(mainCtx, currentStroke);
-        mainCtx.restore();
-      }
     }
   };
 
   const handlePointerUp = () => {
-    setIsPanning(false);
+    if (isPanning) {
+      setIsPanning(false);
+      return;
+    }
+
     if (!isDrawing || currentPoints.length === 0) return;
     
     clearPreviewCanvas();
 
-    // For shape tools, we need at least two points.
     if (['line', 'rectangle', 'ellipse'].includes(tool) && currentPoints.length < 2) {
       setIsDrawing(false);
       setCurrentPoints([]);
@@ -307,12 +278,8 @@ export default function InfiniteCanvasPage() {
     
     setIsDrawing(false);
     setCurrentPoints([]);
-
-    // For non-shape tools, we drew directly on the canvas, so we need to redraw everything
-    // to flatten the temporary drawing into the main canvas image.
-    if (!['line', 'rectangle', 'ellipse'].includes(tool)) {
-      redrawCanvas();
-    }
+    
+    redrawCanvas(); // Redraw everything to finalize stroke
   };
 
   return (
@@ -322,29 +289,44 @@ export default function InfiniteCanvasPage() {
           <button title="Pan (P)" className={`tool-btn ${tool === 'pan' ? 'active' : ''}`} onClick={() => setTool('pan')}><MousePointer size={20} /></button>
         </div>
         <div className="tool-group">
-          <button title="Pencil (P)" className={`tool-btn ${tool === 'pencil' ? 'active' : ''}`} onClick={() => setTool('pencil')}><Pencil size={20} /></button>
-          <button title="Marker (M)" className={`tool-btn ${tool === 'marker' ? 'active' : ''}`} onClick={() => setTool('marker')}><Pen size={20} /></button>
-          <button title="Brush (B)" className={`tool-btn ${tool === 'calligraphy' ? 'active' : ''}`} onClick={() => setTool('calligraphy')}><Brush size={20}/></button>
-          <button title="Airbrush (A)" className={`tool-btn ${tool === 'airbrush' ? 'active' : ''}`} onClick={() => setTool('airbrush')}><SprayCan size={20}/></button>
+          <button title="Marker (M)" className={`tool-btn ${tool === 'marker' ? 'active' : ''}`} onClick={() => setTool('marker')}><Pencil size={20} /></button>
+          <button title="Eraser (E)" className={`tool-btn ${tool === 'eraser' ? 'active' : ''}`} onClick={() => setTool('eraser')}><Eraser size={20} /></button>
         </div>
         <div className="tool-group">
           <button title="Line (L)" className={`tool-btn ${tool === 'line' ? 'active' : ''}`} onClick={() => setTool('line')}><Minus size={20} /></button>
           <button title="Rectangle (R)" className={`tool-btn ${tool === 'rectangle' ? 'active' : ''}`} onClick={() => setTool('rectangle')}><RectangleHorizontal size={20} /></button>
           <button title="Ellipse (O)" className={`tool-btn ${tool === 'ellipse' ? 'active' : ''}`} onClick={() => setTool('ellipse')}><Circle size={20} /></button>
         </div>
-        <div className="tool-group">
-          <button title="Eraser (E)" className={`tool-btn ${tool === 'eraser' ? 'active' : ''}`} onClick={() => setTool('eraser')}><Eraser size={20} /></button>
-        </div>
       </div>
       
       <div className="tool-options">
          <div className="controls">
-          <label htmlFor="color">Color</label>
-          <input id="color" type="color" value={color} onChange={e => setColor(e.target.value)} />
+          <label>Color</label>
+          <div className="preset-group">
+            {PRESET_COLORS.map(c => (
+              <button 
+                key={c}
+                className={`color-btn ${color === c ? 'active' : ''}`}
+                style={{ backgroundColor: c }}
+                onClick={() => setColor(c)}
+                title={c}
+              />
+            ))}
+          </div>
         </div>
         <div className="controls">
-          <label htmlFor="size">Size ({size}px)</label>
-          <input id="size" type="range" min="1" max="100" value={size} onChange={e => setSize(Number(e.target.value))} />
+          <label>Size</label>
+          <div className="preset-group">
+            {PRESET_SIZES.map(s => (
+                <button 
+                  key={s.label}
+                  className={`size-btn ${size === s.value ? 'active' : ''}`}
+                  onClick={() => setSize(s.value)}
+                >
+                  {s.label}
+                </button>
+            ))}
+          </div>
         </div>
         {(tool === 'rectangle' || tool === 'ellipse') && (
             <div className="controls">
@@ -356,8 +338,11 @@ export default function InfiniteCanvasPage() {
             </div>
         )}
          <button 
-          className="btn"
-          onClick={() => setStrokes([])}
+          className="btn-clear"
+          onClick={() => {
+            setStrokes([]);
+            redrawCanvas();
+          }}
         >
           Clear All
         </button>
