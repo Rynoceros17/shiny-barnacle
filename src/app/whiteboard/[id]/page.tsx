@@ -204,10 +204,10 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    // No DPR scaling needed for point calculations relative to canvas coordinates
     return {
-      x: (clientX - rect.left) / (dpr) - viewOffset.x / dpr,
-      y: (clientY - rect.top) / (dpr) - viewOffset.y / dpr
+      x: (clientX - rect.left) - viewOffset.x,
+      y: (clientY - rect.top) - viewOffset.y
     };
   };
 
@@ -229,7 +229,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
       const newX = e.clientX - panStartRef.current.x;
       const newY = e.clientY - panStartRef.current.y;
       setViewOffset({ x: newX, y: newY });
-      redrawCanvas();
+      // Don't call redrawCanvas here, it's called by the useEffect on viewOffset change
       return;
     }
     
@@ -239,22 +239,16 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
 
     if (['line', 'rectangle', 'ellipse'].includes(tool)) {
       setCurrentPoints(prev => [prev[0], point]);
-      drawPreview();
     } else {
       setCurrentPoints(prev => [...prev, point]);
-      const tempStroke: Stroke = {
-        id: -1, points: [...currentPoints, point], tool, color, size
-      };
-      const previewCtx = previewCanvasRef.current?.getContext('2d');
-      if (previewCtx) {
-        previewCtx.clearRect(0, 0, previewCtx.canvas.width, previewCtx.canvas.height);
-        previewCtx.save();
-        previewCtx.translate(viewOffset.x, viewOffset.y);
-        drawStroke(previewCtx, tempStroke);
-        previewCtx.restore();
-      }
     }
   };
+  
+  useEffect(() => {
+    if (isDrawing) {
+        drawPreview();
+    }
+  }, [currentPoints, isDrawing]);
 
   const handlePointerUp = async () => {
     if (isPanning) {
@@ -273,9 +267,8 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
       return;
     }
     
-    // Use a temporary ID for local rendering, real ID comes from the server/state length
     const newStroke: Stroke = {
-      id: strokes.length,
+      id: Date.now() + Math.random(), // More robust temporary ID
       points: currentPoints,
       tool,
       color,
@@ -285,6 +278,8 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     
     setIsDrawing(false);
     setCurrentPoints([]);
+    
+    setStrokes(prevStrokes => [...prevStrokes, newStroke]);
     
     try {
       await fetch(`/api/strokes?id=${canvasId}`, {
@@ -296,31 +291,60 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     } catch (error) {
       console.error('Failed to save stroke:', error);
     }
-
-    // Immediately add stroke to local state to feel responsive
-    setStrokes(prevStrokes => [...prevStrokes, newStroke]);
-    redrawCanvas();
   };
+
+  const centerOnDrawing = useCallback((strokesToCenter: Stroke[]) => {
+    if (strokesToCenter.length === 0 || !canvasRef.current) return;
+  
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  
+    strokesToCenter.forEach(stroke => {
+      stroke.points.forEach(point => {
+        minX = Math.min(minX, point.x);
+        minY = Math.min(minY, point.y);
+        maxX = Math.max(maxX, point.x);
+        maxY = Math.max(maxY, point.y);
+      });
+    });
+  
+    const drawingWidth = maxX - minX;
+    const drawingHeight = maxY - minY;
+    const drawingCenterX = minX + drawingWidth / 2;
+    const drawingCenterY = minY + drawingHeight / 2;
+    
+    const { width: canvasWidth, height: canvasHeight } = canvasRef.current.getBoundingClientRect();
+  
+    setViewOffset({
+      x: canvasWidth / 2 - drawingCenterX,
+      y: canvasHeight / 2 - drawingCenterY,
+    });
+  }, []);
 
   // Fetch strokes from the server
   useEffect(() => {
+    let isFirstLoad = true;
     const fetchStrokes = async () => {
       try {
         const response = await fetch(`/api/strokes?id=${canvasId}`);
         if (response.ok) {
-          const serverStrokes = await response.json();
+          const serverStrokes: Stroke[] = await response.json();
           setStrokes(serverStrokes);
+          if (isFirstLoad) {
+            centerOnDrawing(serverStrokes);
+            isFirstLoad = false;
+          }
         }
       } catch (error) {
         console.error('Failed to fetch strokes:', error);
       }
     };
+    
     fetchStrokes();
 
     // Set up polling
-    const interval = setInterval(fetchStrokes, 500); // Poll every 0.5 seconds for "live" feel
+    const interval = setInterval(fetchStrokes, 1000); // Poll every second
     return () => clearInterval(interval);
-  }, [canvasId]);
+  }, [canvasId, centerOnDrawing]);
 
   return (
     <>
