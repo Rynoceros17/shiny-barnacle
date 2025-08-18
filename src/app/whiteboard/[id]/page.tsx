@@ -58,6 +58,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
 
   // State for panning and zooming
   const [viewOffset, setViewOffset] = useState<Point>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<Point>({ x: 0, y: 0 });
 
@@ -84,14 +85,10 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    switch (currentTool) {
-      case 'marker':
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        break;
-      case 'eraser':
-        ctx.globalCompositeOperation = 'destination-out';
-        break;
+    if (currentTool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      // Use a transparent color for the stroke, fill will be opaque black
+      ctx.strokeStyle = "rgba(0,0,0,0)"; 
     }
   };
   
@@ -124,9 +121,20 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
       }
     }
     else { // Default path drawing for marker, eraser
-      ctx.moveTo(points[0].x, points[0].y);
-      points.forEach(point => ctx.lineTo(point.x, point.y));
-      ctx.stroke();
+       if (stroke.tool === 'eraser') {
+        // For eraser, create a filled path to "punch a hole"
+        const path = new Path2D();
+        path.moveTo(points[0].x, points[0].y);
+        points.forEach(point => path.lineTo(point.x, point.y));
+        // Close the path to make it fillable, not strictly necessary for single lines but good practice
+        path.closePath(); 
+        ctx.fill(path);
+      } else {
+        // For marker/pencil, just stroke the path
+        ctx.moveTo(points[0].x, points[0].y);
+        points.forEach(point => ctx.lineTo(point.x, point.y));
+        ctx.stroke();
+      }
     }
   };
   
@@ -151,11 +159,12 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     
     ctx.save();
     ctx.translate(viewOffset.x, viewOffset.y);
+    ctx.scale(zoom, zoom);
     
     strokes.forEach(stroke => drawStroke(ctx, stroke));
     
     ctx.restore();
-  }, [strokes, viewOffset]);
+  }, [strokes, viewOffset, zoom]);
 
   useEffect(() => {
     redrawCanvas();
@@ -166,7 +175,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
   const drawPreview = () => {
     const previewCanvas = previewCanvasRef.current;
     const previewCtx = getCanvasContext(previewCanvas);
-    if (!previewCtx || !previewCanvas || currentPoints.length < 2) return;
+    if (!previewCtx || !previewCanvas || currentPoints.length === 0) return;
     
     previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
 
@@ -178,6 +187,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
 
     previewCtx.save();
     previewCtx.translate(viewOffset.x, viewOffset.y);
+    previewCtx.scale(zoom, zoom);
     drawStroke(previewCtx, currentStroke);
     previewCtx.restore();
   };
@@ -205,10 +215,9 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    // No DPR scaling needed for point calculations relative to canvas coordinates
     return {
-      x: (clientX - rect.left) - viewOffset.x,
-      y: (clientY - rect.top) - viewOffset.y
+      x: (clientX - rect.left - viewOffset.x) / zoom,
+      y: (clientY - rect.top - viewOffset.y) / zoom
     };
   };
 
@@ -230,7 +239,6 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
       const newX = e.clientX - panStartRef.current.x;
       const newY = e.clientY - panStartRef.current.y;
       setViewOffset({ x: newX, y: newY });
-      // Don't call redrawCanvas here, it's called by the useEffect on viewOffset change
       return;
     }
     
@@ -249,7 +257,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     if (isDrawing) {
         drawPreview();
     }
-  }, [currentPoints, isDrawing]);
+  }, [currentPoints, isDrawing, zoom]); // Re-draw preview on zoom change
 
   const handlePointerUp = async () => {
     if (isPanning) {
@@ -294,6 +302,33 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     }
   };
 
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const { clientX, clientY, deltaY } = e;
+  
+    const zoomFactor = 0.05;
+    const newZoom = Math.max(0.1, Math.min(5, zoom - deltaY * zoomFactor * 0.1));
+  
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    
+    const mouseX = clientX - rect.left;
+    const mouseY = clientY - rect.top;
+  
+    const mouseBeforeZoom = {
+      x: (mouseX - viewOffset.x) / zoom,
+      y: (mouseY - viewOffset.y) / zoom,
+    };
+  
+    const newViewOffsetX = mouseX - mouseBeforeZoom.x * newZoom;
+    const newViewOffsetY = mouseY - mouseBeforeZoom.y * newZoom;
+  
+    setZoom(newZoom);
+    setViewOffset({ x: newViewOffsetX, y: newViewOffsetY });
+  };
+
+
   const centerOnDrawing = useCallback((strokesToCenter: Stroke[]) => {
     if (strokesToCenter.length === 0 || !canvasRef.current) return;
   
@@ -307,6 +342,8 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
         maxY = Math.max(maxY, point.y);
       });
     });
+
+    if (minX === Infinity) return; // No points found
   
     const drawingWidth = maxX - minX;
     const drawingHeight = maxY - minY;
@@ -314,10 +351,19 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     const drawingCenterY = minY + drawingHeight / 2;
     
     const { width: canvasWidth, height: canvasHeight } = canvasRef.current.getBoundingClientRect();
+
+    // Add some padding
+    const padding = 50; 
+    const newZoom = Math.min(
+      (canvasWidth - padding * 2) / drawingWidth,
+      (canvasHeight - padding * 2) / drawingHeight,
+      1 // Don't zoom in more than 100% on initial load
+    );
+    setZoom(newZoom);
   
     setViewOffset({
-      x: canvasWidth / 2 - drawingCenterX,
-      y: canvasHeight / 2 - drawingCenterY,
+      x: (canvasWidth / 2) - (drawingCenterX * newZoom),
+      y: (canvasHeight / 2) - (drawingCenterY * newZoom),
     });
   }, []);
 
@@ -330,7 +376,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
         if (response.ok) {
           const serverStrokes: Stroke[] = await response.json();
           setStrokes(serverStrokes);
-          if (isFirstLoad) {
+          if (isFirstLoad && serverStrokes.length > 0) {
             centerOnDrawing(serverStrokes);
             isFirstLoad = false;
           }
@@ -407,6 +453,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
       <div 
         className="canvas-container" 
         style={{ cursor: isPanning ? 'grabbing' : TOOL_CURSORS[tool] }}
+        onWheel={handleWheel}
       >
         <canvas
           ref={canvasRef}
