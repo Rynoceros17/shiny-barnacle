@@ -26,7 +26,7 @@ export default function InfiniteCanvasPage() {
   const [viewOffset, setViewOffset] = useState<Point>({ x: 0, y: 0 });
   const panStartRef = useRef<Point>({ x: 0, y: 0 });
 
-  const [color, setColor] = useState('#ffffff');
+  const [color, setColor] = useState('#000000');
   const [size, setSize] = useState(5);
   const [tool, setTool] = useState<'draw' | 'pan'>('draw');
 
@@ -50,7 +50,7 @@ export default function InfiniteCanvasPage() {
     }
     
     // Clear canvas
-    ctx.fillStyle = '#101224';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     
     // Apply pan offset

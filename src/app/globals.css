@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --bg: #1a1c2c;
-  --panel: #24263b;
-  --text: #e6e8ff;
-  --muted: #a5a8c5;
+  --bg: #f0f2f5;
+  --panel: #ffffff;
+  --text: #1a1c2c;
+  --muted: #5a5f7d;
 }
 
 * {
@@ -32,8 +32,8 @@ body {
   background-color: var(--panel);
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
-  border: 1px solid #303352;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  border: 1px solid #e0e0e0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   z-index: 10;
 }
 
@@ -51,7 +51,7 @@ body {
 .controls input[type="color"] {
   width: 2.25rem;
   height: 2.25rem;
-  border: none;
+  border: 1px solid #ccc;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -64,9 +64,9 @@ body {
 
 .btn {
   appearance: none;
-  border: 1px solid #3a3d6d;
-  color: #fff;
-  background: #2c2f5c;
+  border: 1px solid #d1d5db;
+  color: var(--text);
+  background: #f9fafb;
   cursor: pointer;
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
@@ -75,12 +75,13 @@ body {
 }
 
 .btn:hover {
-  background-color: #353868;
+  background-color: #f3f4f6;
 }
 
 .btn.active {
-  background: #5a60b8;
-  border-color: #7c5cff;
+  background: #3b82f6;
+  border-color: #2563eb;
+  color: white;
 }
 
 .canvas-container {
