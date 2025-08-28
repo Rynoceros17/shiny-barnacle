@@ -64,8 +64,8 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
 
   // State for tools
   const [tool, setTool] = useState<Tool>('marker');
-  const [color, setColor] = useState('#FFFFFF');
-  const [size, setSize] = useState(5);
+  const [color, setColor] = useState('#000000');
+  const [size, setSize] = useState(12);
   const [shapeFill, setShapeFill] = useState<ShapeFill>('stroke');
   
   const getCanvasContext = (canvas: HTMLCanvasElement | null) => {
@@ -87,8 +87,9 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
 
     if (currentTool === 'eraser') {
       ctx.globalCompositeOperation = 'destination-out';
-      // Use a transparent color for the stroke, fill will be opaque black
-      ctx.strokeStyle = "rgba(0,0,0,0)"; 
+      ctx.strokeStyle = "rgba(0,0,0,1)"; 
+      ctx.lineWidth = currentSize;
+       ctx.lineCap = 'round';
     }
   };
   
@@ -119,16 +120,14 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
         if (stroke.shapeFill === 'fill') ctx.fill();
         else ctx.stroke();
       }
-    }
-    else { // Default path drawing for marker, eraser
+    } else { // Default path drawing for marker, eraser
        if (stroke.tool === 'eraser') {
-        // For eraser, create a filled path to "punch a hole"
-        const path = new Path2D();
-        path.moveTo(points[0].x, points[0].y);
-        points.forEach(point => path.lineTo(point.x, point.y));
-        // Close the path to make it fillable, not strictly necessary for single lines but good practice
-        path.closePath(); 
-        ctx.fill(path);
+          const path = new Path2D();
+          path.moveTo(points[0].x, points[0].y);
+          for (let i = 1; i < points.length; i++) {
+            path.lineTo(points[i].x, points[i].y);
+          }
+          ctx.stroke(path);
       } else {
         // For marker/pencil, just stroke the path
         ctx.moveTo(points[0].x, points[0].y);
@@ -257,7 +256,7 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
     if (isDrawing) {
         drawPreview();
     }
-  }, [currentPoints, isDrawing, zoom]); // Re-draw preview on zoom change
+  }, [currentPoints, isDrawing, viewOffset, zoom]); // Re-draw preview on viewOffset/zoom change
 
   const handlePointerUp = async () => {
     if (isPanning) {
@@ -375,7 +374,13 @@ export default function WhiteboardPage({ params }: { params: { id: string } }) {
         const response = await fetch(`/api/strokes?id=${canvasId}`);
         if (response.ok) {
           const serverStrokes: Stroke[] = await response.json();
-          setStrokes(serverStrokes);
+          
+          setStrokes(currentStrokes => {
+            const serverStrokeIds = new Set(serverStrokes.map(s => s.id));
+            const localOnlyStrokes = currentStrokes.filter(s => !serverStrokeIds.has(s.id));
+            return [...serverStrokes, ...localOnlyStrokes];
+          });
+
           if (isFirstLoad && serverStrokes.length > 0) {
             centerOnDrawing(serverStrokes);
             isFirstLoad = false;
